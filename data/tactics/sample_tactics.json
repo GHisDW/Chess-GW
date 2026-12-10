@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "_note": "A small sample proving the tactics-library architecture. Per project spec Section 5, tactical value is validated by search against legal positions, not asserted by these labels alone — the 'theme' field is descriptive metadata for training/UI purposes only.",
+  "tactics": [
+    {
+      "id": "tactic-0001",
+      "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 4 5",
+      "theme": "development_lead",
+      "solution_uci": ["f1b5"]
+    },
+    {
+      "id": "tactic-0002",
+      "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+      "theme": "back_rank_mate",
+      "solution_uci": ["d1d8"]
+    },
+    {
+      "id": "tactic-0003",
+      "fen": "r3k2r/ppp2ppp/2n5/3qp3/1b2P3/2N2N2/PPP1QPPP/R1B1K2R w KQkq - 0 1",
+      "theme": "pin_exploitation",
+      "solution_uci": ["c3d5"]
+    }
+  ]
+}

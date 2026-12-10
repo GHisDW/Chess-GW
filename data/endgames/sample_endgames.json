@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "_note": "A small sample proving the endgames-library architecture — a handful of foundational textbook positions, not a tablebase.",
+  "endgames": [
+    {
+      "id": "endgame-0001",
+      "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1",
+      "category": "king_and_pawn",
+      "description": "Basic king-and-pawn-versus-king opposition study: White must win the opposition to escort the e-pawn home."
+    },
+    {
+      "id": "endgame-0002",
+      "fen": "8/8/8/8/8/5K2/8/R3k3 w - - 0 1",
+      "category": "rook_endgame",
+      "description": "Rook versus lone king: a foundational technique (box method) for driving the enemy king to the edge of the board."
+    },
+    {
+      "id": "endgame-0003",
+      "fen": "8/8/8/8/3k4/8/3BK3/3N4 w - - 0 1",
+      "category": "minor_piece_endgame",
+      "description": "Bishop and knight versus lone king: the classically difficult mate, included here to prove the category exists in the schema."
+    }
+  ]
+}

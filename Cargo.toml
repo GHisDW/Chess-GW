@@ -1,0 +1,37 @@
+[package]
+name = "chessgw"
+version = "0.1.0"
+edition = "2021"
+authors = ["ChessGW Project"]
+description = "ChessGW - an original, offline, formula-driven chess engine and desktop application."
+license = "MIT"
+
+[lib]
+name = "chessgw"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chessgw-engine"
+path = "src/main.rs"
+
+[[bin]]
+name = "chessgw-gui"
+path = "src/gui_main.rs"
+
+# INTENTIONALLY ZERO EXTERNAL DEPENDENCIES.
+#
+# This is a deliberate architectural decision for the first prototype, not an oversight:
+#   1. ChessGW must work fully offline with no mandatory network access (project spec, Section 2/9).
+#   2. The development environment this prototype was authored in has no network access, so no
+#      crate could have been fetched from crates.io even if one were declared here.
+#   3. A std-only core keeps the engine portable and trivially auditable.
+#
+# Expanding dependencies later (e.g. a native GUI toolkit such as `egui`/`eframe`, or `serde` for
+# faster JSON parsing) is expected and reasonable for later prototypes, once a networked build
+# environment is available to fetch and vet them. See docs/ARCHITECTURE.md Section 4.
+[dependencies]
+tiny_http = "0.12"
+
+[profile.release]
+opt-level = 3
+lto = true

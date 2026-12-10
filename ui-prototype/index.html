@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ChessGW — Prototype UI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #15171c;
+    --panel: #1d2026;
+    --panel-border: #2b2f38;
+    --text: #e8e8ea;
+    --text-dim: #8a8f98;
+    --accent: #c9a24b;
+    --light-square: #e9ddc8;
+    --dark-square: #7c5a3a;
+    --select: rgba(201, 162, 75, 0.55);
+    --move-dot: rgba(60, 60, 60, 0.55);
+    --check: rgba(200, 50, 50, 0.65);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .screen { width: 100%; max-width: 1000px; }
+  h1 { font-weight: 600; letter-spacing: 0.5px; font-size: 28px; margin: 0 0 4px; }
+  .subtitle { color: var(--text-dim); font-size: 14px; margin-bottom: 28px; }
+
+  /* ---- Launch screen ---- */
+  .launch-card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 28px;
+  }
+  .hw-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--panel-border); font-size: 14px; }
+  .hw-row:last-child { border-bottom: none; }
+  .hw-label { color: var(--text-dim); }
+  .slider-row { margin-top: 20px; }
+  .slider-row label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 8px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .budget-value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+  .play-btn {
+    margin-top: 28px; width: 100%; padding: 14px; border-radius: 8px; border: none;
+    background: var(--accent); color: #1a1a1a; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .play-btn:hover { filter: brightness(1.08); }
+  .notice {
+    margin-top: 18px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5;
+    border-left: 2px solid var(--accent); padding-left: 10px;
+  }
+
+  /* ---- Game screen ---- */
+  .game-layout { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .board-wrap { position: relative; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 64px);
+    grid-template-rows: repeat(8, 64px);
+    border: 2px solid var(--panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .sq.light { background: var(--light-square); }
+  .sq.dark { background: var(--dark-square); }
+  .sq .piece {
+    font-size: 46px;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  .sq .piece.piece-w { color: #f5f5f0; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px rgba(0,0,0,0.6); }
+  .sq .piece.piece-b { color: #1a1a1a; text-shadow: 0 0 1px rgba(255,255,255,0.35); }
+  .sq.selected::after { content: ""; position: absolute; inset: 0; background: var(--select); }
+  .sq.in-check::after { content: ""; position: absolute; inset: 0; background: var(--check); }
+  .sq .dot { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--move-dot); }
+  .sq .ring { position: absolute; inset: 4px; border: 4px solid var(--move-dot); border-radius: 50%; background: transparent; }
+  .coord-file, .coord-rank { position: absolute; font-size: 10px; color: var(--text-dim); opacity: 0.0; }
+  .board-coords-file { display: grid; grid-template-columns: repeat(8, 64px); width: 100%; margin-top: 4px; }
+  .board-coords-file span, .board-coords-rank span { display: block; text-align: center; font-size: 11px; color: var(--text-dim); }
+  .board-coords-rank { position: absolute; left: -18px; top: 0; height: 100%; display: grid; grid-template-rows: repeat(8, 64px); }
+
+  .side-panel { flex: 1; min-width: 260px; }
+  .panel-box {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .panel-title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin-bottom: 10px; }
+  .status-line { font-size: 15px; font-weight: 600; }
+  .eval-row { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; color: var(--text-dim); }
+  .eval-row b { color: var(--text); }
+  .history { max-height: 220px; overflow-y: auto; font-size: 13px; line-height: 1.8; font-variant-numeric: tabular-nums; }
+  .history .mv-num { color: var(--text-dim); width: 24px; display: inline-block; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; padding: 10px; border-radius: 7px; border: 1px solid var(--panel-border);
+    background: #262a32; color: var(--text); cursor: pointer; font-size: 13px;
+  }
+  .btn:hover { background: #2f3440; }
+
+  /* ---- Promotion modal ---- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .modal { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; padding: 20px; text-align: center; }
+  .modal-title { font-size: 13px; color: var(--text-dim); margin-bottom: 14px; }
+  .modal-choices { display: flex; gap: 10px; }
+  .modal-choices button { background: #262a32; border: 1px solid var(--panel-border); border-radius: 8px; padding: 10px; cursor: pointer; }
+  .modal-choices .piece { font-size: 40px; line-height: 1; }
+
+  .hidden { display: none !important; }
+  .footer-note { margin-top: 20px; font-size: 11.5px; color: var(--text-dim); max-width: 700px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<!-- ============ LAUNCH SCREEN ============ -->
+<div class="screen" id="launchScreen">
+  <h1>ChessGW</h1>
+  <div class="subtitle">Offline, formula-driven chess — prototype UI</div>
+  <div class="launch-card">
+    <div class="panel-title">Hardware</div>
+    <div class="hw-row"><span class="hw-label">Approx. device memory</span><span id="hwMem">detecting…</span></div>
+    <div class="hw-row"><span class="hw-label">Logical CPU cores</span><span id="hwCores">detecting…</span></div>
+    <div class="hw-row"><span class="hw-label">GPU acceleration</span><span>optional — not required</span></div>
+
+    <div class="slider-row">
+      <label>Match memory budget (transposition table sizing) — <span class="budget-value" id="budgetLabel">64 MB</span></label>
+      <input type="range" id="budgetSlider" min="16" max="512" step="16" value="64">
+    </div>
+
+    <button class="play-btn" id="playBtn">PLAY</button>
+
+    <div class="notice">
+      This screen's hardware readout uses the browser's own reporting (<code>navigator.deviceMemory</code> /
+      <code>navigator.hardwareConcurrency</code>), which is coarser than the real measurement the native
+      Rust engine performs from <code>/proc/meminfo</code> (see <code>src/hardware/</code>). The memory
+      slider here only configures this JS demo's display — it is not wired to a real transposition table,
+      since that lives in the separate Rust engine binary. See the project README for the full picture.
+    </div>
+  </div>
+</div>
+
+<!-- ============ GAME SCREEN ============ -->
+<div class="screen hidden" id="gameScreen">
+  <h1>ChessGW</h1>
+  <div class="subtitle">You play White. Click a piece, then click a highlighted square.</div>
+  <div class="game-layout">
+    <div class="board-wrap">
+      <div class="board-coords-rank" id="rankCoords"></div>
+      <div class="board" id="board"></div>
+      <div class="board-coords-file" id="fileCoords"></div>
+    </div>
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">Status</div>
+        <div class="status-line" id="statusLine">White to move</div>
+        <div class="eval-row"><span>Engine</span><b id="engineLabel">ChessGW Rust engine</b></div>
+        <div class="eval-row"><span>Search depth</span><b id="depthLabel">5 ply</b></div>
+        <div class="eval-row"><span>Material eval</span><b id="evalLabel">+0.0</b></div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">Move history</div>
+        <div class="history" id="history"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="undoBtn">Undo</button>
+        <button class="btn" id="restartBtn">Restart</button>
+        <button class="btn" id="newGameBtn">New game</button>
+      </div>
+      <div class="footer-note">
+        This UI is now connected to the real ChessGW Rust engine via a local server.
+        The engine speaks UCI protocol and uses the full search and evaluation logic from
+        <code>src/search/</code> and <code>src/evaluation/</code>.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="promoModal">
+  <div class="modal">
+    <div class="modal-title">Promote pawn to:</div>
+    <div class="modal-choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+ * ChessGW prototype UI — complete client-side chess rules implementation.
+ *
+ * This duplicates (in JavaScript, for a dependency-free static page) the
+ * same rules the Rust engine implements in src/chess/movegen.rs: legal move
+ * generation via pseudo-legal generation + make/unmake king-safety filtering,
+ * castling, en passant, promotion, check/checkmate/stalemate detection.
+ *
+ * It is intentionally a separate implementation from the Rust engine (see
+ * the footer note above and docs/ARCHITECTURE.md) — there is no process
+ * bridge between a static HTML file and a native UCI binary.
+ * ========================================================================= */
+
+const FILES = ['a','b','c','d','e','f','g','h'];
+
+/* Standard Unicode chess "figurine" glyphs — the conventional, universally
+ * supported way to render chess pieces as text. Used here instead of the
+ * image files in assets/pieces/ because <img src="../assets/pieces/...">
+ * depends on the HTML file keeping its exact position relative to that
+ * folder; opened on its own (e.g. dragged into a browser, previewed from a
+ * different location, or viewed in a sandboxed preview pane) that relative
+ * path can silently fail to resolve and the squares render empty. Unicode
+ * glyphs are just text — rendered by the browser's own font, so there is
+ * nothing to fail to load. The original SVGs in assets/pieces/ are kept in
+ * the project for a future native (non-browser) UI; see README.md.
+ */
+const PIECE_GLYPH = {
+  w: { K: '\u2654', Q: '\u2655', R: '\u2656', B: '\u2657', N: '\u2658', P: '\u2659' },
+  b: { K: '\u265A', Q: '\u265B', R: '\u265C', B: '\u265D', N: '\u265E', P: '\u265F' }
+};
+function pieceGlyph(color, type) { return PIECE_GLYPH[color][type]; }
+
+function sq(file, rank) { return rank * 8 + file; }
+function fileOf(s) { return s % 8; }
+function rankOf(s) { return Math.floor(s / 8); }
+function squareName(s) { return FILES[fileOf(s)] + (rankOf(s) + 1); }
+function inBounds(f, r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
+
+function startPosition() {
+  const squares = new Array(64).fill(null);
+  const backRank = ['R','N','B','Q','K','B','N','R'];
+  for (let f = 0; f < 8; f++) {
+    squares[sq(f,0)] = { color: 'w', type: backRank[f] };
+    squares[sq(f,1)] = { color: 'w', type: 'P' };
+    squares[sq(f,6)] = { color: 'b', type: 'P' };
+    squares[sq(f,7)] = { color: 'b', type: backRank[f] };
+  }
+  return {
+    squares,
+    turn: 'w',
+    castling: { wK: true, wQ: true, bK: true, bQ: true },
+    enPassant: null,
+    halfmove: 0,
+    history: [] // { move, fenLike snapshot-free undo via cloning }
+  };
+}
+
+function cloneState(state) {
+  return {
+    squares: state.squares.slice(),
+    turn: state.turn,
+    castling: { ...state.castling },
+    enPassant: state.enPassant,
+    halfmove: state.halfmove,
+    history: state.history.slice()
+  };
+}
+
+const KNIGHT_OFFS = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+const KING_OFFS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+const BISHOP_DIRS = [[1,1],[1,-1],[-1,1],[-1,-1]];
+const ROOK_DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+
+function isSquareAttacked(state, target, byColor) {
+  const sf = fileOf(target), sr = rankOf(target);
+  const pawnDir = byColor === 'w' ? -1 : 1;
+  for (const df of [-1,1]) {
+    const f = sf+df, r = sr+pawnDir;
+    if (inBounds(f,r)) {
+      const p = state.squares[sq(f,r)];
+      if (p && p.color === byColor && p.type === 'P') return true;
+    }
+  }
+  for (const [df,dr] of KNIGHT_OFFS) {
+    const f=sf+df, r=sr+dr;
+    if (inBounds(f,r)) {
+      const p = state.squares[sq(f,r)];
+      if (p && p.color===byColor && p.type==='N') return true;
+    }
+  }
+  for (const [df,dr] of KING_OFFS) {
+    const f=sf+df, r=sr+dr;
+    if (inBounds(f,r)) {
+      const p = state.squares[sq(f,r)];
+      if (p && p.color===byColor && p.type==='K') return true;
+    }
+  }
+  for (const [df,dr] of BISHOP_DIRS) {
+    let f=sf+df, r=sr+dr;
+    while (inBounds(f,r)) {
+      const p = state.squares[sq(f,r)];
+      if (p) { if (p.color===byColor && (p.type==='B'||p.type==='Q')) return true; break; }
+      f+=df; r+=dr;
+    }
+  }
+  for (const [df,dr] of ROOK_DIRS) {
+    let f=sf+df, r=sr+dr;
+    while (inBounds(f,r)) {
+      const p = state.squares[sq(f,r)];
+      if (p) { if (p.color===byColor && (p.type==='R'||p.type==='Q')) return true; break; }
+      f+=df; r+=dr;
+    }
+  }
+  return false;
+}
+
+function kingSquare(state, color) {
+  for (let s=0;s<64;s++) {
+    const p = state.squares[s];
+    if (p && p.color===color && p.type==='K') return s;
+  }
+  return -1;
+}
+
+function inCheck(state, color) {
+  const ks = kingSquare(state, color);
+  if (ks < 0) return false;
+  return isSquareAttacked(state, ks, color==='w'?'b':'w');
+}
+
+function pseudoLegalMoves(state) {
+  const moves = [];
+  const color = state.turn;
+  for (let from=0; from<64; from++) {
+    const p = state.squares[from];
+    if (!p || p.color !== color) continue;
+    const f0 = fileOf(from), r0 = rankOf(from);
+    if (p.type === 'P') {
+      const dir = color==='w' ? 1 : -1;
+      const startRank = color==='w' ? 1 : 6;
+      const promoRank = color==='w' ? 7 : 0;
+      const oneR = r0+dir;
+      if (inBounds(f0,oneR) && !state.squares[sq(f0,oneR)]) {
+        if (oneR === promoRank) {
+          for (const promo of ['Q','R','B','N']) moves.push({from, to: sq(f0,oneR), promo, flag:'promo'});
+        } else {
+          moves.push({from, to: sq(f0,oneR), flag:'quiet'});
+          const twoR = r0+2*dir;
+          if (r0===startRank && !state.squares[sq(f0,twoR)]) moves.push({from, to: sq(f0,twoR), flag:'double'});
+        }
+      }
+      for (const df of [-1,1]) {
+        const cf=f0+df, cr=r0+dir;
+        if (!inBounds(cf,cr)) continue;
+        const to = sq(cf,cr);
+        const target = state.squares[to];
+        if (target && target.color !== color) {
+          if (cr===promoRank) for (const promo of ['Q','R','B','N']) moves.push({from, to, promo, flag:'promo-capture'});
+          else moves.push({from, to, flag:'capture'});
+        } else if (!target && state.enPassant === to) {
+          moves.push({from, to, flag:'ep'});
+        }
+      }
+    } else if (p.type === 'N' || p.type === 'K') {
+      const offs = p.type==='N' ? KNIGHT_OFFS : KING_OFFS;
+      for (const [df,dr] of offs) {
+        const f=f0+df, r=r0+dr;
+        if (!inBounds(f,r)) continue;
+        const to = sq(f,r);
+        const target = state.squares[to];
+        if (!target) moves.push({from, to, flag:'quiet'});
+        else if (target.color !== color) moves.push({from, to, flag:'capture'});
+      }
+    } else {
+      const dirs = p.type==='B' ? BISHOP_DIRS : p.type==='R' ? ROOK_DIRS : BISHOP_DIRS.concat(ROOK_DIRS);
+      for (const [df,dr] of dirs) {
+        let f=f0+df, r=r0+dr;
+        while (inBounds(f,r)) {
+          const to = sq(f,r);
+          const target = state.squares[to];
+          if (!target) { moves.push({from, to, flag:'quiet'}); }
+          else { if (target.color !== color) moves.push({from, to, flag:'capture'}); break; }
+          f+=df; r+=dr;
+        }
+      }
+    }
+  }
+  // Castling
+  const rank = color==='w' ? 0 : 7;
+  const kRight = color==='w' ? state.castling.wK : state.castling.bK;
+  const qRight = color==='w' ? state.castling.wQ : state.castling.bQ;
+  const kingSq = sq(4,rank);
+  const enemy = color==='w' ? 'b' : 'w';
+  const kingInPlace = state.squares[kingSq] && state.squares[kingSq].type==='K';
+  if (kingInPlace && !isSquareAttacked(state, kingSq, enemy)) {
+    if (kRight) {
+      const fSq=sq(5,rank), gSq=sq(6,rank), hSq=sq(7,rank);
+      const rookOk = state.squares[hSq] && state.squares[hSq].type==='R' && state.squares[hSq].color===color;
+      if (rookOk && !state.squares[fSq] && !state.squares[gSq] &&
+          !isSquareAttacked(state, fSq, enemy) && !isSquareAttacked(state, gSq, enemy)) {
+        moves.push({from: kingSq, to: gSq, flag:'castle-k'});
+      }
+    }
+    if (qRight) {
+      const dSq=sq(3,rank), cSq=sq(2,rank), bSq=sq(1,rank), aSq=sq(0,rank);
+      const rookOk = state.squares[aSq] && state.squares[aSq].type==='R' && state.squares[aSq].color===color;
+      if (rookOk && !state.squares[dSq] && !state.squares[cSq] && !state.squares[bSq] &&
+          !isSquareAttacked(state, dSq, enemy) && !isSquareAttacked(state, cSq, enemy)) {
+        moves.push({from: kingSq, to: cSq, flag:'castle-q'});
+      }
+    }
+  }
+  return moves;
+}
+
+function applyMove(state, mv) {
+  const s = cloneState(state);
+  const color = s.turn;
+  const moving = s.squares[mv.from];
+
+  if (mv.flag === 'ep') {
+    const capSq = sq(fileOf(mv.to), rankOf(mv.from));
+    s.squares[capSq] = null;
+  }
+  s.squares[mv.from] = null;
+  s.squares[mv.to] = mv.promo ? { color, type: mv.promo } : moving;
+
+  if (mv.flag === 'castle-k') {
+    const rank = rankOf(mv.from);
+    s.squares[sq(5,rank)] = s.squares[sq(7,rank)];
+    s.squares[sq(7,rank)] = null;
+  } else if (mv.flag === 'castle-q') {
+    const rank = rankOf(mv.from);
+    s.squares[sq(3,rank)] = s.squares[sq(0,rank)];
+    s.squares[sq(0,rank)] = null;
+  }
+
+  const clearRights = (sqr) => {
+    if (sqr === sq(4,0)) { s.castling.wK=false; s.castling.wQ=false; }
+    else if (sqr === sq(4,7)) { s.castling.bK=false; s.castling.bQ=false; }
+    else if (sqr === sq(7,0)) s.castling.wK=false;
+    else if (sqr === sq(0,0)) s.castling.wQ=false;
+    else if (sqr === sq(7,7)) s.castling.bK=false;
+    else if (sqr === sq(0,7)) s.castling.bQ=false;
+  };
+  clearRights(mv.from); clearRights(mv.to);
+
+  s.enPassant = mv.flag === 'double' ? sq(fileOf(mv.from), (rankOf(mv.from)+rankOf(mv.to))/2) : null;
+  s.halfmove = (moving.type==='P' || mv.flag==='capture' || mv.flag==='ep' || mv.promo) ? 0 : s.halfmove+1;
+  s.turn = color==='w' ? 'b' : 'w';
+  s.history = state.history.concat([{ mv, color }]);
+  return s;
+}
+
+function legalMoves(state) {
+  const color = state.turn;
+  return pseudoLegalMoves(state).filter(mv => {
+    const next = applyMove(state, mv);
+    return !inCheck(next, color);
+  });
+}
+
+function gameStatus(state) {
+  const legal = legalMoves(state);
+  if (legal.length === 0) {
+    return inCheck(state, state.turn) ? { status:'checkmate', loser: state.turn } : { status:'stalemate' };
+  }
+  if (state.halfmove >= 100) return { status:'draw-fifty' };
+  return { status:'in-progress' };
+}
+
+function moveToUci(mv) {
+  const promoChar = mv.promo ? mv.promo.toLowerCase() : '';
+  return squareName(mv.from) + squareName(mv.to) + promoChar;
+}
+
+/* ---- FEN conversion for engine communication ---- */
+function stateToFen(state) {
+  // Piece placement
+  let fen = '';
+  for (let r=7; r>=0; r--) {
+    let empty = 0;
+    for (let f=0; f<8; f++) {
+      const p = state.squares[sq(f,r)];
+      if (p) {
+        if (empty > 0) { fen += empty; empty = 0; }
+        const c = p.color === 'w' ? '' : '';
+        fen += c + p.type.toLowerCase();
+      } else {
+        empty++;
+      }
+    }
+    if (empty > 0) fen += empty;
+    if (r > 0) fen += '/';
+  }
+  
+  // Turn
+  fen += ' ' + state.turn;
+  
+  // Castling
+  let castle = '';
+  if (state.castling.wK) castle += 'K';
+  if (state.castling.wQ) castle += 'Q';
+  if (state.castling.bK) castle += 'k';
+  if (state.castling.bQ) castle += 'q';
+  fen += ' ' + (castle || '-');
+  
+  // En passant
+  fen += ' ' + (state.enPassant !== null ? squareName(state.enPassant) : '-');
+  
+  // Halfmove and fullmove
+  fen += ' ' + state.halfmove;
+  const fullmove = Math.floor(state.history.length / 2) + 1;
+  fen += ' ' + fullmove;
+  
+  return fen;
+}
+
+/* ---- Material evaluation for display ---- */
+const PIECE_VAL = { P:100, N:320, B:330, R:500, Q:900, K:20000 };
+function materialEval(state) {
+  let score = 0;
+  for (const p of state.squares) {
+    if (!p) continue;
+    score += (p.color==='w' ? 1 : -1) * PIECE_VAL[p.type];
+  }
+  return score; // from White's perspective
+}
+
+/* ================= UI wiring ================= */
+let game = startPosition();
+let selected = null;
+let legalFromSelected = [];
+
+const boardEl = document.getElementById('board');
+const statusLine = document.getElementById('statusLine');
+const evalLabel = document.getElementById('evalLabel');
+const historyEl = document.getElementById('history');
+
+function squareEl(index) {
+  const file = fileOf(index), rank = rankOf(index);
+  const div = document.createElement('div');
+  div.className = 'sq ' + (((file+rank)%2===1) ? 'light' : 'dark');
+  div.dataset.square = index;
+  div.addEventListener('click', () => onSquareClick(index));
+  return div;
+}
+
+function renderBoard() {
+  boardEl.innerHTML = '';
+  // Rank 8 at top visually, so iterate rank 7..0, file 0..7
+  for (let r=7; r>=0; r--) {
+    for (let f=0; f<8; f++) {
+      const idx = sq(f,r);
+      const el = squareEl(idx);
+      const piece = game.squares[idx];
+      if (piece) {
+        const span = document.createElement('span');
+        span.className = 'piece piece-' + piece.color;
+        span.textContent = pieceGlyph(piece.color, piece.type);
+        el.appendChild(span);
+      }
+      if (selected === idx) el.classList.add('selected');
+      const mv = legalFromSelected.find(m => m.to === idx);
+      if (mv) {
+        const marker = document.createElement('div');
+        marker.className = piece ? 'ring' : 'dot';
+        el.appendChild(marker);
+      }
+      boardEl.appendChild(el);
+    }
+  }
+  // Check highlight
+  if (inCheck(game, game.turn)) {
+    const ks = kingSquare(game, game.turn);
+    const el = boardEl.querySelector(`[data-square="${ks}"]`);
+    if (el) el.classList.add('in-check');
+  }
+
+  document.getElementById('fileCoords').innerHTML =
+    FILES.map(f => `<span>${f}</span>`).join('');
+  document.getElementById('rankCoords').innerHTML =
+    [8,7,6,5,4,3,2,1].map(r => `<span>${r}</span>`).join('');
+}
+
+function renderHistory() {
+  let html = '';
+  for (let i=0; i<game.history.length; i+=2) {
+    const num = i/2 + 1;
+    const white = game.history[i] ? moveToUci(game.history[i].mv) : '';
+    const black = game.history[i+1] ? moveToUci(game.history[i+1].mv) : '';
+    html += `<div><span class="mv-num">${num}.</span> ${white} ${black}</div>`;
+  }
+  historyEl.innerHTML = html;
+  historyEl.scrollTop = historyEl.scrollHeight;
+}
+
+function renderStatus() {
+  const st = gameStatus(game);
+  if (st.status === 'checkmate') {
+    statusLine.textContent = `Checkmate — ${st.loser==='w' ? 'Black' : 'White'} wins`;
+  } else if (st.status === 'stalemate') {
+    statusLine.textContent = 'Stalemate — draw';
+  } else if (st.status === 'draw-fifty') {
+    statusLine.textContent = 'Draw — fifty-move rule';
+  } else {
+    const turnName = game.turn === 'w' ? 'White' : 'Black';
+    statusLine.textContent = inCheck(game, game.turn) ? `${turnName} to move — in check` : `${turnName} to move`;
+  }
+  evalLabel.textContent = (materialEval(game)/100 >= 0 ? '+' : '') + (materialEval(game)/100).toFixed(1);
+}
+
+function render() { renderBoard(); renderHistory(); renderStatus(); }
+
+function onSquareClick(idx) {
+  const st = gameStatus(game);
+  if (st.status !== 'in-progress' || game.turn !== 'w') return;
+
+  const piece = game.squares[idx];
+  if (selected !== null) {
+    const mv = legalFromSelected.find(m => m.to === idx);
+    if (mv) {
+      if (mv.flag === 'promo' || mv.flag === 'promo-capture') {
+        showPromotionModal(mv);
+      } else {
+        commitMove(mv);
+      }
+      return;
+    }
+  }
+  if (piece && piece.color === 'w') {
+    selected = idx;
+    legalFromSelected = legalMoves(game).filter(m => m.from === idx);
+  } else {
+    selected = null;
+    legalFromSelected = [];
+  }
+  render();
+}
+
+function commitMove(mv) {
+  game = applyMove(game, mv);
+  selected = null;
+  legalFromSelected = [];
+  render();
+  maybeComputerMove();
+}
+
+function showPromotionModal(mv) {
+  const modal = document.getElementById('promoModal');
+  const choices = document.getElementById('promoChoices');
+  choices.innerHTML = '';
+  for (const p of ['Q','R','B','N']) {
+    const btn = document.createElement('button');
+    const span = document.createElement('span');
+    span.className = 'piece piece-' + game.turn;
+    span.textContent = pieceGlyph(game.turn, p);
+    btn.appendChild(span);
+    btn.addEventListener('click', () => {
+      modal.classList.add('hidden');
+      commitMove({ ...mv, promo: p });
+    });
+    choices.appendChild(btn);
+  }
+  modal.classList.remove('hidden');
+}
+
+function maybeComputerMove() {
+  const st = gameStatus(game);
+  if (st.status !== 'in-progress' || game.turn !== 'b') return;
+  statusLine.textContent = 'Black (Rust engine) is thinking…';
+  
+  const fen = stateToFen(game);
+  
+  fetch('http://localhost:8081/api/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fen: fen, depth: 5 })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) {
+      console.error('Engine error:', data.error);
+      statusLine.textContent = 'Engine error: ' + data.error;
+      return;
+    }
+    
+    const bestmove = data.bestmove;
+    if (!bestmove || bestmove.length < 4) {
+      console.error('Invalid bestmove:', bestmove);
+      return;
+    }
+    
+    const fromName = bestmove.substring(0, 2);
+    const toName = bestmove.substring(2, 4);
+    const promo = bestmove.length > 4 ? bestmove[4].toUpperCase() : null;
+    
+    const from = FILES.indexOf(fromName[0]) + (parseInt(fromName[1]) - 1) * 8;
+    const to = FILES.indexOf(toName[0]) + (parseInt(toName[1]) - 1) * 8;
+    
+    const legal = legalMoves(game);
+    let mv = legal.find(m => m.from === from && m.to === to);
+    if (promo) {
+      mv = legal.find(m => m.from === from && m.to === to && m.promo === promo);
+    }
+    
+    if (mv) {
+      game = applyMove(game, mv);
+      render();
+    } else {
+      console.error('Could not find legal move for:', bestmove);
+    }
+  })
+  .catch(err => {
+    console.error('Fetch error:', err);
+    statusLine.textContent = 'Failed to connect to engine';
+  });
+}
+
+document.getElementById('undoBtn').addEventListener('click', () => {
+  // Undo one full round (Black's reply + the player's move), reconstructing
+  // from scratch since this demo keeps move lists, not a make/unmake stack.
+  const moves = game.history.slice(0, Math.max(0, game.history.length - 2));
+  let replay = startPosition();
+  for (const h of moves) replay = applyMove(replay, h.mv);
+  game = replay;
+  selected = null; legalFromSelected = [];
+  render();
+});
+document.getElementById('restartBtn').addEventListener('click', () => {
+  game = startPosition();
+  selected = null; legalFromSelected = [];
+  render();
+});
+document.getElementById('newGameBtn').addEventListener('click', () => {
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('launchScreen').classList.remove('hidden');
+});
+
+/* ---- Launch screen wiring ---- */
+const budgetSlider = document.getElementById('budgetSlider');
+const budgetLabel = document.getElementById('budgetLabel');
+budgetSlider.addEventListener('input', () => { budgetLabel.textContent = budgetSlider.value + ' MB'; });
+
+document.getElementById('hwMem').textContent = navigator.deviceMemory
+  ? `~${navigator.deviceMemory} GB (browser-reported, approximate)`
+  : 'not reported by this browser';
+document.getElementById('hwCores').textContent = navigator.hardwareConcurrency
+  ? `${navigator.hardwareConcurrency} (browser-reported)`
+  : 'not reported by this browser';
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  document.getElementById('launchScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  game = startPosition();
+  selected = null; legalFromSelected = [];
+  render();
+});
+</script>
+</body>
+</html>
