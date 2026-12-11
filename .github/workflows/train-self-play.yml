@@ -34,6 +34,7 @@ jobs:
 
       - name: Run continuous self-play training
         env:
+          PYTHONUNBUFFERED: "1"
           INPUT_MAX_MATCHES: ${{ inputs.max_matches }}
         run: |
           if [ -z "$INPUT_MAX_MATCHES" ]; then
@@ -62,7 +63,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add chesstraininghistory.json training/knowledge/ training/matches/checkpoint.json training/analysis/performance.json || true
+          for p in chesstraininghistory.json training/knowledge training/matches/checkpoint.json training/analysis/performance.json; do
+            if [ -e "$p" ]; then
+              git add "$p"
+            fi
+          done
           if ! git diff --cached --quiet; then
             git commit -m "chore(training): record self-play games and checkpoint"
             git pull --rebase origin "$TARGET_BRANCH" || true
