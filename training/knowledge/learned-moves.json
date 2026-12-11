@@ -3,10 +3,10 @@
   "positions": {
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -": {
       "b1c3": {
-        "count": 1,
-        "avg_cp_loss": 50.0,
-        "confidence": 0.493,
-        "max_opponent_elo": 1600,
+        "count": 2,
+        "avg_cp_loss": 34.5,
+        "confidence": 0.552,
+        "max_opponent_elo": 2600,
         "last_eval_cp_stm": -2
       }
     },
@@ -854,6 +854,411 @@
         "confidence": 0.493,
         "max_opponent_elo": 1600,
         "last_eval_cp_stm": 113
+      }
+    },
+    "rnbqkbnr/ppp1pppp/8/3p4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq d6": {
+      "e2e4": {
+        "count": 1,
+        "avg_cp_loss": 6.0,
+        "confidence": 0.672,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": 3
+      }
+    },
+    "rnbqkbnr/ppp1pppp/8/8/3pP3/2N5/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "c3d5": {
+        "count": 1,
+        "avg_cp_loss": 45.0,
+        "confidence": 0.49,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": 0
+      }
+    },
+    "rnbqkbnr/ppp2ppp/4p3/3N4/3pP3/8/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "d5f4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -31
+      }
+    },
+    "rnbqkbnr/ppp2ppp/8/4p3/3pPN2/8/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "f4d3": {
+        "count": 1,
+        "avg_cp_loss": 9.0,
+        "confidence": 0.658,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -55
+      }
+    },
+    "rnbqk1nr/ppp2ppp/3b4/4p3/3pP3/3N4/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "f2f4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -61
+      }
+    },
+    "rnbqk2r/ppp2ppp/3b1n2/4p3/3pP3/3N1Q2/PPPP1PPP/R1B1KBNR w KQkq -": {
+      "h2h4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -94
+      }
+    },
+    "rnbq1rk1/ppp2ppp/3b1n2/4p3/3pP3/3N2Q1/PPPP1PPP/R1B1KBNR w KQ -": {
+      "g3h4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -136
+      }
+    },
+    "rnbq1rk1/pp3ppp/3b1n2/2p1p3/3pP2Q/3N4/PPPP1PPP/R1B1KBNR w KQ c6": {
+      "b2b3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -116
+      }
+    },
+    "rnbqr1k1/pp3ppp/3b1n2/2p1p3/3pP2Q/3N1N2/PPPP1PPP/R1B1KB1R w KQ -": {
+      "a2a3": {
+        "count": 1,
+        "avg_cp_loss": 49.0,
+        "confidence": 0.471,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -123
+      }
+    },
+    "rnbqr1k1/p4ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPP1PPP/R1B1KB1R w KQ b6": {
+      "f1e2": {
+        "count": 1,
+        "avg_cp_loss": 31.0,
+        "confidence": 0.555,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -89
+      }
+    },
+    "r1bqr1k1/p2n1ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B1K2R w KQ -": {
+      "e1g1": {
+        "count": 1,
+        "avg_cp_loss": 32.0,
+        "confidence": 0.551,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -85
+      }
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B2RK1 w - -": {
+      "d3e5": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -68
+      }
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1p2p1N1/2ppP2Q/P2N4/1PPPBPPP/R1B2RK1 w - -": {
+      "d3b4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -79
+      }
+    },
+    "r1bqrnk1/p4pp1/3b1n1p/1p2p1N1/1NppP2Q/P7/1PPPBPPP/R1B2RK1 w - -": {
+      "d2d3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -204
+      }
+    },
+    "r1bqr1k1/p4pp1/3b1nnp/1p2p3/1NppP2Q/P4N2/1PPPBPPP/R1B2RK1 w - -": {
+      "h4f6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -409
+      }
+    },
+    "r1b1r1k1/p1q2pp1/2Nb1nnp/1p2p3/2ppP2Q/P4N2/1PPPBPPP/R1B2RK1 w - -": {
+      "h4f6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -540
+      }
+    },
+    "r1b1r1k1/p4pp1/2qb1nnp/1p2p3/2ppP3/P4NQ1/1PPPBPPP/R1B2RK1 w - -": {
+      "a3a4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -594
+      }
+    },
+    "r1b1rbk1/p4pp1/2q2nnp/1p2p3/2ppP3/P2P1NQ1/1PP1BPPP/R1B2RK1 w - -": {
+      "f3h4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -375
+      }
+    },
+    "r1b1rbk1/p4pp1/2q2n1p/1p2p3/2ppP2n/P2P2Q1/1PP1BPPP/R1B2RK1 w - -": {
+      "g3h4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -384
+      }
+    },
+    "r1b1rbk1/p4ppn/2q4p/1p2p3/2ppP2Q/P2P4/1PP1BPPP/R1B2RK1 w - -": {
+      "h4g3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -322
+      }
+    },
+    "r1b1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PP1BPPP/R1B2RK1 w - -": {
+      "c1h6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -346
+      }
+    },
+    "1rb1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PPBBPPP/R4RK1 w - -": {
+      "a1b1": {
+        "count": 1,
+        "avg_cp_loss": 9.0,
+        "confidence": 0.658,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -364
+      }
+    },
+    "2b1rbk1/p4ppn/1rq4p/4p3/2ppP2Q/P7/1PPBBPPP/1R3RK1 w - -": {
+      "f1d1": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -343
+      }
+    },
+    "2b1rbk1/5ppn/1rq4p/p3p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 w - a6": {
+      "d2a5": {
+        "count": 1,
+        "avg_cp_loss": 34.0,
+        "confidence": 0.541,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -218
+      }
+    },
+    "2b1rbk1/1r3ppn/2q4p/B3p3/2ppP2Q/P7/1PP1BPPP/1R1R2K1 w - -": {
+      "b2b3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -256
+      }
+    },
+    "2b2bk1/1r3ppn/2q1r2p/4p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 w - -": {
+      "h4g3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -222
+      }
+    },
+    "2b2bk1/1rq2ppn/4r2p/4p3/2ppP2Q/P7/1PPBBPPP/1R2R1K1 w - -": {
+      "e2g4": {
+        "count": 1,
+        "avg_cp_loss": 23.0,
+        "confidence": 0.593,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -157
+      }
+    },
+    "2b2bk1/1rq2ppn/6rp/4p3/2ppP1BQ/P7/1PPB1PPP/1R2R1K1 w - -": {
+      "g4c8": {
+        "count": 1,
+        "avg_cp_loss": 15.0,
+        "confidence": 0.63,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -196
+      }
+    },
+    "2q2bk1/1r3ppn/6rp/4p3/2ppP2Q/P7/1PPB1PPP/1R2R1K1 w - -": {
+      "h4h5": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -202
+      }
+    },
+    "2q2bk1/1r3pp1/5nrp/4p3/2ppPP1Q/P7/1PPB2PP/1R2R1K1 w - -": {
+      "f4e5": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -133
+      }
+    },
+    "2q2bk1/1r3ppn/6rp/4P3/2ppP2Q/P7/1PPB2PP/1R2R1K1 w - -": {
+      "h4f2": {
+        "count": 1,
+        "avg_cp_loss": 41.0,
+        "confidence": 0.509,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -101
+      }
+    },
+    "2q3k1/1r3ppn/6rp/2b1P3/2ppP3/P7/1PPB1QPP/1R2R1K1 w - -": {
+      "f2f5": {
+        "count": 1,
+        "avg_cp_loss": 13.0,
+        "confidence": 0.639,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -114
+      }
+    },
+    "q5k1/1r3ppn/6rp/2b1PQ2/2ppP3/P7/1PPB2PP/1R2R1K1 w - -": {
+      "e5e6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": 106
+      }
+    },
+    "q5k1/1r3ppn/4P1rp/2b2Q2/3pP3/P1p5/1PPB2PP/1R2R1K1 w - -": {
+      "d2c1": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": 106
+      }
+    },
+    "q5k1/5rpn/6rp/2b2Q2/3pP3/P1p5/1PPB2PP/1R2R1K1 w - -": {
+      "f5g6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": 61
+      }
+    },
+    "q5k1/5rpn/6Qp/2b5/3pP3/P7/1PPp2PP/1R2R1K1 w - -": {
+      "e1f1": {
+        "count": 1,
+        "avg_cp_loss": 33.0,
+        "confidence": 0.546,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -109
+      }
+    },
+    "q5k1/5rpn/6Qp/2b5/4P3/P2p4/1PPp2PP/1R3RK1 w - -": {
+      "g1h1": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -109
+      }
+    },
+    "q5k1/6pn/6Qp/2b5/4P3/P2p4/1PPp2PP/1R3r1K w - -": {
+      "b1f1": {
+        "count": 1,
+        "avg_cp_loss": 38.0,
+        "confidence": 0.523,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -86
+      }
+    },
+    "q5k1/6pn/6Qp/2b5/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "g6e6": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -112
+      }
+    },
+    "q6k/5Qpn/7p/2b5/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "f7c4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -663
+      }
+    },
+    "7k/6pn/7p/2bq4/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "e4d5": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 0.7,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -1161
+      }
+    },
+    "7k/6pn/7p/2bP4/8/P7/1Pp3PP/3r1R1K w - -": {
+      "g2g4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -1672
+      }
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1Pp3P1/5r1K w - -": {
+      "h1h2": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -1699
+      }
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1P4PK/2q2r2 w - -": {
+      "h3h4": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -1849
+      }
+    },
+    "7k/6pn/3b3p/3P4/1P6/P6P/6PK/2q2r2 w - -": {
+      "g2g3": {
+        "count": 1,
+        "avg_cp_loss": 0.0,
+        "confidence": 1.17,
+        "max_opponent_elo": 2600,
+        "last_eval_cp_stm": -999998
       }
     }
   }

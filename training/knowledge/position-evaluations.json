@@ -1,4 +1,450 @@
 {
   "schema_version": 1,
-  "positions": {}
+  "positions": {
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -": {
+      "eval_cp_white": 26,
+      "best_uci": "e2e4",
+      "source": "baseline_engine"
+    },
+    "rnbqkbnr/pppppppp/8/8/8/2N5/PPPPPPPP/R1BQKBNR b KQkq -": {
+      "eval_cp_white": 7,
+      "best_uci": "d7d5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqkbnr/ppp1pppp/8/3p4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq d6": {
+      "eval_cp_white": -4,
+      "best_uci": "d2d4",
+      "source": "baseline_engine"
+    },
+    "rnbqkbnr/ppp1pppp/8/3p4/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq e3": {
+      "eval_cp_white": -10,
+      "best_uci": "d5d4",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqkbnr/ppp1pppp/8/8/3pP3/2N5/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "eval_cp_white": -19,
+      "best_uci": "c3e2",
+      "source": "baseline_engine"
+    },
+    "rnbqkbnr/ppp1pppp/8/3N4/3pP3/8/PPPP1PPP/R1BQKBNR b KQkq -": {
+      "eval_cp_white": -64,
+      "best_uci": "e7e6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqkbnr/ppp2ppp/4p3/3N4/3pP3/8/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "eval_cp_white": -60,
+      "best_uci": "d5f4",
+      "source": "baseline_engine"
+    },
+    "rnbqkbnr/ppp2ppp/4p3/8/3pPN2/8/PPPP1PPP/R1BQKBNR b KQkq -": {
+      "eval_cp_white": -46,
+      "best_uci": "e6e5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqkbnr/ppp2ppp/8/4p3/3pPN2/8/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "eval_cp_white": -68,
+      "best_uci": "f4h5",
+      "source": "baseline_engine"
+    },
+    "rnbqkbnr/ppp2ppp/8/4p3/3pP3/3N4/PPPP1PPP/R1BQKBNR b KQkq -": {
+      "eval_cp_white": -77,
+      "best_uci": "f8d6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqk1nr/ppp2ppp/3b4/4p3/3pP3/3N4/PPPP1PPP/R1BQKBNR w KQkq -": {
+      "eval_cp_white": -59,
+      "best_uci": "f2f4",
+      "source": "baseline_engine"
+    },
+    "rnbqk1nr/ppp2ppp/3b4/4p3/3pP3/3N1Q2/PPPP1PPP/R1B1KBNR b KQkq -": {
+      "eval_cp_white": -203,
+      "best_uci": "g8f6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqk2r/ppp2ppp/3b1n2/4p3/3pP3/3N1Q2/PPPP1PPP/R1B1KBNR w KQkq -": {
+      "eval_cp_white": -200,
+      "best_uci": "h2h4",
+      "source": "baseline_engine"
+    },
+    "rnbqk2r/ppp2ppp/3b1n2/4p3/3pP3/3N2Q1/PPPP1PPP/R1B1KBNR b KQkq -": {
+      "eval_cp_white": -279,
+      "best_uci": "e8g8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbq1rk1/ppp2ppp/3b1n2/4p3/3pP3/3N2Q1/PPPP1PPP/R1B1KBNR w KQ -": {
+      "eval_cp_white": -300,
+      "best_uci": "g3h4",
+      "source": "baseline_engine"
+    },
+    "rnbq1rk1/ppp2ppp/3b1n2/4p3/3pP2Q/3N4/PPPP1PPP/R1B1KBNR b KQ -": {
+      "eval_cp_white": -299,
+      "best_uci": "c7c5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbq1rk1/pp3ppp/3b1n2/2p1p3/3pP2Q/3N4/PPPP1PPP/R1B1KBNR w KQ c6": {
+      "eval_cp_white": -256,
+      "best_uci": "b2b3",
+      "source": "baseline_engine"
+    },
+    "rnbq1rk1/pp3ppp/3b1n2/2p1p3/3pP2Q/3N1N2/PPPP1PPP/R1B1KB1R b KQ -": {
+      "eval_cp_white": -316,
+      "best_uci": "f8e8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqr1k1/pp3ppp/3b1n2/2p1p3/3pP2Q/3N1N2/PPPP1PPP/R1B1KB1R w KQ -": {
+      "eval_cp_white": -299,
+      "best_uci": "b2b3",
+      "source": "baseline_engine"
+    },
+    "rnbqr1k1/pp3ppp/3b1n2/2p1p3/3pP2Q/P2N1N2/1PPP1PPP/R1B1KB1R b KQ -": {
+      "eval_cp_white": -348,
+      "best_uci": "b7b5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "rnbqr1k1/p4ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPP1PPP/R1B1KB1R w KQ b6": {
+      "eval_cp_white": -381,
+      "best_uci": "b2b3",
+      "source": "baseline_engine"
+    },
+    "rnbqr1k1/p4ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B1K2R b KQ -": {
+      "eval_cp_white": -412,
+      "best_uci": "b8d7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1bqr1k1/p2n1ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B1K2R w KQ -": {
+      "eval_cp_white": -264,
+      "best_uci": "e1g1",
+      "source": "baseline_engine"
+    },
+    "r1bqr1k1/p2n1ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -296,
+      "best_uci": "d7f8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1pp1p3/3pP2Q/P2N1N2/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -484,
+      "best_uci": "d3e5",
+      "source": "baseline_engine"
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1pp1p1N1/3pP2Q/P2N4/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -593,
+      "best_uci": "c5c4",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1p2p1N1/2ppP2Q/P2N4/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -570,
+      "best_uci": "d3b4",
+      "source": "baseline_engine"
+    },
+    "r1bqrnk1/p4ppp/3b1n2/1p2p1N1/1NppP2Q/P7/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -570,
+      "best_uci": "h7h6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1bqrnk1/p4pp1/3b1n1p/1p2p1N1/1NppP2Q/P7/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -570,
+      "best_uci": "d2d3",
+      "source": "baseline_engine"
+    },
+    "r1bqrnk1/p4pp1/3b1n1p/1p2p3/1NppP2Q/P4N2/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -806,
+      "best_uci": "f8g6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1bqr1k1/p4pp1/3b1nnp/1p2p3/1NppP2Q/P4N2/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -741,
+      "best_uci": "h4f6",
+      "source": "baseline_engine"
+    },
+    "r1bqr1k1/p4pp1/2Nb1nnp/1p2p3/2ppP2Q/P4N2/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -878,
+      "best_uci": "d8c7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1r1k1/p1q2pp1/2Nb1nnp/1p2p3/2ppP2Q/P4N2/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -684,
+      "best_uci": "h4f6",
+      "source": "baseline_engine"
+    },
+    "r1b1r1k1/p1q2pp1/2Nb1nnp/1p2p3/2ppP3/P4NQ1/1PPPBPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -899,
+      "best_uci": "c7c6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1r1k1/p4pp1/2qb1nnp/1p2p3/2ppP3/P4NQ1/1PPPBPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -782,
+      "best_uci": "a3a4",
+      "source": "baseline_engine"
+    },
+    "r1b1r1k1/p4pp1/2qb1nnp/1p2p3/2ppP3/P2P1NQ1/1PP1BPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -881,
+      "best_uci": "d6f8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1rbk1/p4pp1/2q2nnp/1p2p3/2ppP3/P2P1NQ1/1PP1BPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -838,
+      "best_uci": "g3g6",
+      "source": "baseline_engine"
+    },
+    "r1b1rbk1/p4pp1/2q2nnp/1p2p3/2ppP2N/P2P2Q1/1PP1BPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -703,
+      "best_uci": "g6h4",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1rbk1/p4pp1/2q2n1p/1p2p3/2ppP2n/P2P2Q1/1PP1BPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -681,
+      "best_uci": "g3h4",
+      "source": "baseline_engine"
+    },
+    "r1b1rbk1/p4pp1/2q2n1p/1p2p3/2ppP2Q/P2P4/1PP1BPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -860,
+      "best_uci": "f6h7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1rbk1/p4ppn/2q4p/1p2p3/2ppP2Q/P2P4/1PP1BPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -653,
+      "best_uci": "h4g3",
+      "source": "baseline_engine"
+    },
+    "r1b1rbk1/p4ppn/2q4p/1p2p3/2PpP2Q/P7/1PP1BPPP/R1B2RK1 b - -": {
+      "eval_cp_white": -915,
+      "best_uci": "b5c4",
+      "source": "stockfish:chessvox:d8"
+    },
+    "r1b1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PP1BPPP/R1B2RK1 w - -": {
+      "eval_cp_white": -787,
+      "best_uci": "c1h6",
+      "source": "baseline_engine"
+    },
+    "r1b1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PPBBPPP/R4RK1 b - -": {
+      "eval_cp_white": -877,
+      "best_uci": "a8b8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "1rb1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PPBBPPP/R4RK1 w - -": {
+      "eval_cp_white": -784,
+      "best_uci": "f1b1",
+      "source": "baseline_engine"
+    },
+    "1rb1rbk1/p4ppn/2q4p/4p3/2ppP2Q/P7/1PPBBPPP/1R3RK1 b - -": {
+      "eval_cp_white": -793,
+      "best_uci": "b8b6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b1rbk1/p4ppn/1rq4p/4p3/2ppP2Q/P7/1PPBBPPP/1R3RK1 w - -": {
+      "eval_cp_white": -837,
+      "best_uci": "h4g3",
+      "source": "baseline_engine"
+    },
+    "2b1rbk1/p4ppn/1rq4p/4p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 b - -": {
+      "eval_cp_white": -832,
+      "best_uci": "a7a5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b1rbk1/5ppn/1rq4p/p3p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 w - a6": {
+      "eval_cp_white": -793,
+      "best_uci": "h4g3",
+      "source": "baseline_engine"
+    },
+    "2b1rbk1/5ppn/1rq4p/B3p3/2ppP2Q/P7/1PP1BPPP/1R1R2K1 b - -": {
+      "eval_cp_white": -827,
+      "best_uci": "b6b7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b1rbk1/1r3ppn/2q4p/B3p3/2ppP2Q/P7/1PP1BPPP/1R1R2K1 w - -": {
+      "eval_cp_white": -663,
+      "best_uci": "b2b3",
+      "source": "baseline_engine"
+    },
+    "2b1rbk1/1r3ppn/2q4p/4p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 b - -": {
+      "eval_cp_white": -882,
+      "best_uci": "e8e6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b2bk1/1r3ppn/2q1r2p/4p3/2ppP2Q/P7/1PPBBPPP/1R1R2K1 w - -": {
+      "eval_cp_white": -724,
+      "best_uci": "h4g3",
+      "source": "baseline_engine"
+    },
+    "2b2bk1/1r3ppn/2q1r2p/4p3/2ppP2Q/P7/1PPBBPPP/1R2R1K1 b - -": {
+      "eval_cp_white": -781,
+      "best_uci": "c6c7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b2bk1/1rq2ppn/4r2p/4p3/2ppP2Q/P7/1PPBBPPP/1R2R1K1 w - -": {
+      "eval_cp_white": -768,
+      "best_uci": "b2b3",
+      "source": "baseline_engine"
+    },
+    "2b2bk1/1rq2ppn/4r2p/4p3/2ppP1BQ/P7/1PPB1PPP/1R2R1K1 b - -": {
+      "eval_cp_white": -791,
+      "best_uci": "e6g6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2b2bk1/1rq2ppn/6rp/4p3/2ppP1BQ/P7/1PPB1PPP/1R2R1K1 w - -": {
+      "eval_cp_white": -781,
+      "best_uci": "g4f5",
+      "source": "baseline_engine"
+    },
+    "2B2bk1/1rq2ppn/6rp/4p3/2ppP2Q/P7/1PPB1PPP/1R2R1K1 b - -": {
+      "eval_cp_white": -796,
+      "best_uci": "c7c8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2q2bk1/1r3ppn/6rp/4p3/2ppP2Q/P7/1PPB1PPP/1R2R1K1 w - -": {
+      "eval_cp_white": -779,
+      "best_uci": "h4h5",
+      "source": "baseline_engine"
+    },
+    "2q2bk1/1r3ppn/6rp/4p3/2ppPP1Q/P7/1PPB2PP/1R2R1K1 b - f3": {
+      "eval_cp_white": -848,
+      "best_uci": "h7f6",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2q2bk1/1r3pp1/5nrp/4p3/2ppPP1Q/P7/1PPB2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -805,
+      "best_uci": "f4e5",
+      "source": "baseline_engine"
+    },
+    "2q2bk1/1r3pp1/5nrp/4P3/2ppP2Q/P7/1PPB2PP/1R2R1K1 b - -": {
+      "eval_cp_white": -737,
+      "best_uci": "f6h7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2q2bk1/1r3ppn/6rp/4P3/2ppP2Q/P7/1PPB2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -643,
+      "best_uci": "h4f2",
+      "source": "baseline_engine"
+    },
+    "2q2bk1/1r3ppn/6rp/4P3/2ppP3/P7/1PPB1QPP/1R2R1K1 b - -": {
+      "eval_cp_white": -684,
+      "best_uci": "f8c5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "2q3k1/1r3ppn/6rp/2b1P3/2ppP3/P7/1PPB1QPP/1R2R1K1 w - -": {
+      "eval_cp_white": -684,
+      "best_uci": "b2b4",
+      "source": "baseline_engine"
+    },
+    "2q3k1/1r3ppn/6rp/2b1PQ2/2ppP3/P7/1PPB2PP/1R2R1K1 b - -": {
+      "eval_cp_white": -697,
+      "best_uci": "c8a8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/1r3ppn/6rp/2b1PQ2/2ppP3/P7/1PPB2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -285,
+      "best_uci": "e5e6",
+      "source": "baseline_engine"
+    },
+    "q5k1/1r3ppn/4P1rp/2b2Q2/2ppP3/P7/1PPB2PP/1R2R1K1 b - -": {
+      "eval_cp_white": -387,
+      "best_uci": "c4c3",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/1r3ppn/4P1rp/2b2Q2/3pP3/P1p5/1PPB2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -332,
+      "best_uci": "d2c1",
+      "source": "baseline_engine"
+    },
+    "q5k1/1r3Ppn/6rp/2b2Q2/3pP3/P1p5/1PPB2PP/1R2R1K1 b - -": {
+      "eval_cp_white": -467,
+      "best_uci": "b7f7",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/5rpn/6rp/2b2Q2/3pP3/P1p5/1PPB2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -584,
+      "best_uci": "f5c5",
+      "source": "baseline_engine"
+    },
+    "q5k1/5rpn/6Qp/2b5/3pP3/P1p5/1PPB2PP/1R2R1K1 b - -": {
+      "eval_cp_white": -557,
+      "best_uci": "c3d2",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/5rpn/6Qp/2b5/3pP3/P7/1PPp2PP/1R2R1K1 w - -": {
+      "eval_cp_white": -564,
+      "best_uci": "e1f1",
+      "source": "baseline_engine"
+    },
+    "q5k1/5rpn/6Qp/2b5/3pP3/P7/1PPp2PP/1R3RK1 b - -": {
+      "eval_cp_white": -597,
+      "best_uci": "d4d3",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/5rpn/6Qp/2b5/4P3/P2p4/1PPp2PP/1R3RK1 w - -": {
+      "eval_cp_white": -621,
+      "best_uci": "g1h1",
+      "source": "baseline_engine"
+    },
+    "q5k1/5rpn/6Qp/2b5/4P3/P2p4/1PPp2PP/1R3R1K b - -": {
+      "eval_cp_white": -750,
+      "best_uci": "f7f1",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/6pn/6Qp/2b5/4P3/P2p4/1PPp2PP/1R3r1K w - -": {
+      "eval_cp_white": -687,
+      "best_uci": "b1f1",
+      "source": "baseline_engine"
+    },
+    "q5k1/6pn/6Qp/2b5/4P3/P2p4/1PPp2PP/5R1K b - -": {
+      "eval_cp_white": -725,
+      "best_uci": "d3c2",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q5k1/6pn/6Qp/2b5/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "eval_cp_white": -766,
+      "best_uci": "g6e6",
+      "source": "baseline_engine"
+    },
+    "q5k1/5Qpn/7p/2b5/4P3/P7/1Ppp2PP/5R1K b - -": {
+      "eval_cp_white": -891,
+      "best_uci": "g8h8",
+      "source": "stockfish:chessvox:d8"
+    },
+    "q6k/5Qpn/7p/2b5/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "eval_cp_white": -788,
+      "best_uci": "f7c4",
+      "source": "baseline_engine"
+    },
+    "q6k/6pn/7p/2bQ4/4P3/P7/1Ppp2PP/5R1K b - -": {
+      "eval_cp_white": -2797,
+      "best_uci": "a8d5",
+      "source": "stockfish:chessvox:d8"
+    },
+    "7k/6pn/7p/2bq4/4P3/P7/1Ppp2PP/5R1K w - -": {
+      "eval_cp_white": -2910,
+      "best_uci": "h2h4",
+      "source": "baseline_engine"
+    },
+    "7k/6pn/7p/2bP4/8/P7/1Ppp2PP/5R1K b - -": {
+      "eval_cp_white": -1346,
+      "best_uci": "d2d1r",
+      "source": "stockfish:chessvox:d8"
+    },
+    "7k/6pn/7p/2bP4/8/P7/1Pp3PP/3r1R1K w - -": {
+      "eval_cp_white": -1823,
+      "best_uci": "g2g4",
+      "source": "baseline_engine"
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1Pp3P1/3r1R1K b - -": {
+      "eval_cp_white": -1886,
+      "best_uci": "d1f1",
+      "source": "stockfish:chessvox:d8"
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1Pp3P1/5r1K w - -": {
+      "eval_cp_white": -2008,
+      "best_uci": "h1h2",
+      "source": "baseline_engine"
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1Pp3PK/5r2 b - -": {
+      "eval_cp_white": -2333,
+      "best_uci": "c2c1q",
+      "source": "stockfish:chessvox:d8"
+    },
+    "7k/6pn/7p/2bP4/8/P6P/1P4PK/2q2r2 w - -": {
+      "eval_cp_white": -2066,
+      "best_uci": "h3h4",
+      "source": "baseline_engine"
+    }
+  }
 }

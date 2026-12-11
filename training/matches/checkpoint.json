@@ -1,9 +1,9 @@
 {
-  "session_id": "sess_20261211T091720Z_56612d",
-  "workflow": "self_play",
+  "session_id": "sess_20261211T092843Z_275ae6",
+  "workflow": "vs_stockfish",
   "status": "completed",
   "abrupt_stop_reason": null,
   "completed_matches": 1,
-  "next_color": "w",
-  "updated_utc": "2026-12-11T09:17:24.347182+00:00"
+  "next_color": "b",
+  "updated_utc": "2026-12-11T09:35:17.298545+00:00"
 }

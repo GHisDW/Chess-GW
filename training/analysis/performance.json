@@ -1,12 +1,12 @@
 {
-  "total_matches": 1,
+  "total_matches": 2,
   "wins": 0,
-  "losses": 0,
+  "losses": 1,
   "draws": 1,
   "by_color": {
     "w": {
       "wins": 0,
-      "losses": 0,
+      "losses": 1,
       "draws": 0
     },
     "b": {
@@ -21,10 +21,16 @@
       "wins": 0,
       "losses": 0,
       "draws": 1
+    },
+    "vs_stockfish": {
+      "matches": 1,
+      "wins": 0,
+      "losses": 1,
+      "draws": 0
     }
   },
-  "total_blunders": 0,
-  "total_mistakes": 0,
-  "tactical_hits": 51,
-  "tactical_misses": 0
+  "total_blunders": 6,
+  "total_mistakes": 8,
+  "tactical_hits": 117,
+  "tactical_misses": 9
 }
