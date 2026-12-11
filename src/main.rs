@@ -9,6 +9,7 @@ use chessgw::chess::board::Board;
 use chessgw::chess::perft::perft;
 use chessgw::hardware;
 use chessgw::interface;
+use chessgw::training;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -22,6 +23,11 @@ fn main() {
         }
         Some("hardware") => {
             println!("{}", hardware::summary());
+        }
+        Some("train") => {
+            let iterations: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(10);
+            let games_per_match: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(2);
+            training::train(iterations, games_per_match);
         }
         _ => {
             interface::uci::run();
