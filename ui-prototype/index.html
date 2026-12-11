@@ -670,7 +670,7 @@ function maybeComputerMove() {
   
   const fen = stateToFen(game);
   
-  fetch('http://localhost:8081/api/move', {
+  fetch('http://localhost:8082/api/move', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fen: fen, depth: 5 })

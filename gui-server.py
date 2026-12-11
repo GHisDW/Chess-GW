@@ -28,7 +28,7 @@ def start_engine():
             except:
                 pass
         
-        engine_path = os.path.join(os.path.dirname(__file__), 'target', 'release', 'chessgw-engine.exe')
+        engine_path = os.path.join(os.path.dirname(__file__), 'target', 'release', 'chessgw-engine')
         if not os.path.exists(engine_path):
             print(f"Engine not found at: {engine_path}")
             return False
@@ -73,8 +73,21 @@ def start_engine():
                 print("Engine ready")
                 return True
 
+def send_command(cmd):
+    """Send a command to the engine without waiting for a response.
+    Used for ucinewgame and position fen which produce no output."""
+    with engine_lock:
+        if engine_process is None or engine_process.poll() is not None:
+            if not start_engine():
+                return False
+        print(f"Sending to engine: {cmd}")
+        engine_process.stdin.write(cmd + '\n')
+        engine_process.stdin.flush()
+        return True
+
 def send_to_engine(cmd):
-    """Send a command to the engine and read until bestmove."""
+    """Send a command to the engine and read until bestmove.
+    Used for go depth N which produces bestmove output."""
     with engine_lock:
         if engine_process is None or engine_process.poll() is not None:
             if not start_engine():
@@ -119,8 +132,8 @@ def get_move():
     depth = data.get('depth', 5)
     
     # Send position and go command
-    send_to_engine('ucinewgame')
-    send_to_engine(f'position fen {fen}')
+    send_command('ucinewgame')
+    send_command(f'position fen {fen}')
     bestmove, error = send_to_engine(f'go depth {depth}')
     
     if error:
@@ -130,7 +143,7 @@ def get_move():
     return jsonify({'bestmove': bestmove})
 
 if __name__ == '__main__':
-    print("Starting ChessGW GUI server on http://localhost:8081")
+    print("Starting ChessGW GUI server on http://localhost:8082")
     
     # Start engine immediately
     start_engine()
@@ -138,6 +151,6 @@ if __name__ == '__main__':
     # Open browser
     import webbrowser
     import time
-    threading.Thread(target=lambda: (time.sleep(1), webbrowser.open('http://localhost:8081')), daemon=True).start()
+    threading.Thread(target=lambda: (time.sleep(1), webbrowser.open('http://localhost:8082')), daemon=True).start()
     
-    app.run(host='0.0.0.0', port=8081, debug=False)
+    app.run(host='0.0.0.0', port=8082, debug=False)
