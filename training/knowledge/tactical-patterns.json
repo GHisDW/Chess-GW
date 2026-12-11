@@ -1,0 +1,1004 @@
+{
+  "schema_version": 1,
+  "motifs": [
+    {
+      "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/4P3/2N2N2/PPPP1PPP/R1BQKB1R b KQkq e3 0 3",
+      "motif_type": "deflection",
+      "side": "b",
+      "attacking_pieces": [
+        "p@d4"
+      ],
+      "defending_pieces": [
+        "N@c3",
+        "Q@d1"
+      ],
+      "candidate_moves": [
+        "d5d4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/4P3/2N2N2/PPPP1PPP/R1BQKB1R b KQkq e3 0 3",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@d4"
+      ],
+      "defending_pieces": [
+        "N@c3"
+      ],
+      "candidate_moves": [
+        "d5d4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1bqkbnr/ppp1pppp/2n5/3N4/3pP3/5N2/PPPP1PPP/R1BQKB1R b KQkq - 1 4",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@e6",
+        "q@d8"
+      ],
+      "defending_pieces": [
+        "N@d5"
+      ],
+      "candidate_moves": [
+        "e7e6"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1bqkbnr/ppp2ppp/2n1p3/8/3pPN2/5N2/PPPP1PPP/R1BQKB1R b KQkq - 1 5",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@e5"
+      ],
+      "defending_pieces": [
+        "N@f4"
+      ],
+      "candidate_moves": [
+        "e6e5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/2nb4/4p3/2PpP3/3N1N2/PPQP1PPP/R1B1KB1R b KQkq - 2 8",
+      "motif_type": "deflection",
+      "side": "b",
+      "attacking_pieces": [
+        "n@b4"
+      ],
+      "defending_pieces": [
+        "Q@c2",
+        "B@c1",
+        "N@d3"
+      ],
+      "candidate_moves": [
+        "c6b4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/2nb4/4p3/2PpP3/3N1N2/PPQP1PPP/R1B1KB1R b KQkq - 2 8",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@b4"
+      ],
+      "defending_pieces": [
+        "Q@c2"
+      ],
+      "candidate_moves": [
+        "c6b4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/3b4/4p3/1NPpP3/5N2/PPQP1PPP/R1B1KB1R b KQkq - 0 9",
+      "motif_type": "absolute_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "b@b4"
+      ],
+      "defending_pieces": [
+        "P@d2",
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "d6b4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/8/4p3/1bPpP3/5N2/PPQP1PPP/R1B1KB1R w KQkq - 0 10",
+      "motif_type": "tactical_sacrifice",
+      "side": "w",
+      "attacking_pieces": [
+        "N@e5"
+      ],
+      "defending_pieces": [
+        "q@e7"
+      ],
+      "candidate_moves": [
+        "f3e5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/8/4N3/1bPpP3/8/PPQP1PPP/R1B1KB1R b KQkq - 0 10",
+      "motif_type": "absolute_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "b@b4"
+      ],
+      "defending_pieces": [
+        "P@d2",
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "e7e5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp1qppp/8/4N3/1bPpP3/8/PPQP1PPP/R1B1KB1R b KQkq - 0 10",
+      "motif_type": "absolute_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e5"
+      ],
+      "defending_pieces": [
+        "P@e4",
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "e7e5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/1bPpP3/8/PPQP1PPP/R1B1KB1R w KQkq - 0 11",
+      "motif_type": "relative_pin",
+      "side": "w",
+      "attacking_pieces": [
+        "Q@a4"
+      ],
+      "defending_pieces": [
+        "p@a7",
+        "r@a8"
+      ],
+      "candidate_moves": [
+        "c2a4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/1bPpP3/8/PPQP1PPP/R1B1KB1R w KQkq - 0 11",
+      "motif_type": "hanging_piece",
+      "side": "w",
+      "attacking_pieces": [
+        "Q@a4"
+      ],
+      "defending_pieces": [
+        "b@b4"
+      ],
+      "candidate_moves": [
+        "c2a4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/1bPpP3/8/PPQP1PPP/R1B1KB1R w KQkq - 0 11",
+      "motif_type": "fork",
+      "side": "w",
+      "attacking_pieces": [
+        "Q@a4"
+      ],
+      "defending_pieces": [
+        "b@b4",
+        "k@e8"
+      ],
+      "candidate_moves": [
+        "c2a4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/1bPpP3/8/PPQP1PPP/R1B1KB1R w KQkq - 0 11",
+      "motif_type": "trapped_piece",
+      "side": "w",
+      "attacking_pieces": [
+        "Q@a4"
+      ],
+      "defending_pieces": [
+        "b@b4"
+      ],
+      "candidate_moves": [
+        "c2a4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/QbPpP3/8/PP1P1PPP/R1B1KB1R b KQkq - 1 11",
+      "motif_type": "absolute_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "b@b4"
+      ],
+      "defending_pieces": [
+        "P@d2",
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "c8d7"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/QbPpP3/8/PP1P1PPP/R1B1KB1R b KQkq - 1 11",
+      "motif_type": "absolute_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e5"
+      ],
+      "defending_pieces": [
+        "P@e4",
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "c8d7"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r1b1k1nr/ppp2ppp/8/4q3/QbPpP3/8/PP1P1PPP/R1B1KB1R b KQkq - 1 11",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "b@d7"
+      ],
+      "defending_pieces": [
+        "Q@a4"
+      ],
+      "candidate_moves": [
+        "c8d7"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k1nr/pppb1ppp/8/4q3/1QPpP3/8/PP1P1PPP/R1B1KB1R b KQkq - 0 12",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e4"
+      ],
+      "defending_pieces": [
+        "P@g2",
+        "R@h1"
+      ],
+      "candidate_moves": [
+        "e5e4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k1nr/pppb1ppp/8/4q3/1QPpP3/8/PP1P1PPP/R1B1KB1R b KQkq - 0 12",
+      "motif_type": "back_rank_tactic",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e4"
+      ],
+      "defending_pieces": [
+        "K@e1"
+      ],
+      "candidate_moves": [
+        "e5e4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k1nr/pppb1ppp/8/8/1QPpq3/8/PP1P1PPP/R1BK1B1R b kq - 1 13",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e4"
+      ],
+      "defending_pieces": [
+        "P@g2",
+        "R@h1"
+      ],
+      "candidate_moves": [
+        "g8e7"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/pppbnppp/8/8/1QPpq3/8/PP1P1PPP/R1BK1B1R w kq - 2 14",
+      "motif_type": "deflection",
+      "side": "w",
+      "attacking_pieces": [
+        "P@d3"
+      ],
+      "defending_pieces": [
+        "q@e4",
+        "n@e7"
+      ],
+      "candidate_moves": [
+        "d2d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/pppbnppp/8/8/1QPpq3/8/PP1P1PPP/R1BK1B1R w kq - 2 14",
+      "motif_type": "hanging_piece",
+      "side": "w",
+      "attacking_pieces": [
+        "P@d3"
+      ],
+      "defending_pieces": [
+        "q@e4"
+      ],
+      "candidate_moves": [
+        "d2d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/pppbnppp/8/8/1QPpq3/3P4/PP3PPP/R1BK1B1R b kq - 0 14",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "q@e4"
+      ],
+      "defending_pieces": [
+        "P@g2",
+        "R@h1"
+      ],
+      "candidate_moves": [
+        "a7a5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/pppbnppp/8/8/1QPpq3/3P4/PP3PPP/R1BK1B1R b kq - 0 14",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@a5"
+      ],
+      "defending_pieces": [
+        "Q@b4"
+      ],
+      "candidate_moves": [
+        "a7a5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/1ppbnppp/8/p7/1QPpq3/3P4/PP3PPP/R1BK1B1R w kq a6 0 15",
+      "motif_type": "removing_the_defender",
+      "side": "w",
+      "attacking_pieces": [
+        "P@e4"
+      ],
+      "defending_pieces": [
+        "n@e7"
+      ],
+      "candidate_moves": [
+        "d3e4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/1ppbnppp/8/p7/1QPpP3/8/PP3PPP/R1BK1B1R b kq - 0 15",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@a8"
+      ],
+      "defending_pieces": [
+        "P@a2",
+        "R@a1"
+      ],
+      "candidate_moves": [
+        "a5b4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "r3k2r/1ppbnppp/8/8/1pPpPB2/8/PP3PPP/R2K1B1R b kq - 1 16",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@a8"
+      ],
+      "defending_pieces": [
+        "P@a2",
+        "R@a1"
+      ],
+      "candidate_moves": [
+        "b4b3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "2kr3r/1ppbnppp/8/8/2PpPB2/Pp6/1P3PPP/R2K1B1R w - - 1 18",
+      "motif_type": "relative_pin",
+      "side": "w",
+      "attacking_pieces": [
+        "B@e5"
+      ],
+      "defending_pieces": [
+        "p@g7",
+        "r@h8"
+      ],
+      "candidate_moves": [
+        "f4e5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "2kr3r/1ppbnppp/8/4B3/2PpP3/Pp6/1P3PPP/R2K1B1R b - - 2 18",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@f6"
+      ],
+      "defending_pieces": [
+        "B@e5"
+      ],
+      "candidate_moves": [
+        "f7f6"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "2krr3/1pp3pp/2b2pn1/8/2PpPP2/Pp1B2B1/1P4PP/R2KR3 b - - 2 22",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@e8"
+      ],
+      "defending_pieces": [
+        "P@e4",
+        "R@e1"
+      ],
+      "candidate_moves": [
+        "c8b8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3pp/2b2pn1/8/2PpPP2/Pp1B2B1/1P1K2PP/R3R3 b - - 4 23",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@e8"
+      ],
+      "defending_pieces": [
+        "P@e4",
+        "R@e1"
+      ],
+      "candidate_moves": [
+        "g6f8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b1n2p/4P3/2Pp4/Pp1B2B1/1P1KR1PP/R7 w - - 0 27",
+      "motif_type": "deflection",
+      "side": "w",
+      "attacking_pieces": [
+        "B@f5"
+      ],
+      "defending_pieces": [
+        "n@e6",
+        "r@d8"
+      ],
+      "candidate_moves": [
+        "d3f5"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b1n2p/4PB2/2Pp4/Pp4B1/1P1KR1PP/R7 b - - 1 27",
+      "motif_type": "deflection",
+      "side": "b",
+      "attacking_pieces": [
+        "p@d3"
+      ],
+      "defending_pieces": [
+        "R@e2",
+        "K@d2"
+      ],
+      "candidate_moves": [
+        "d4d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b1n2p/4PB2/2Pp4/Pp4B1/1P1KR1PP/R7 b - - 1 27",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "p@d3"
+      ],
+      "defending_pieces": [
+        "R@e2"
+      ],
+      "candidate_moves": [
+        "d4d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b1n2p/4PB2/2P5/Pp1pR1B1/1P1K2PP/R7 b - - 1 28",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@e8"
+      ],
+      "defending_pieces": [
+        "P@e5",
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "e6d4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b1n2p/4PB2/2P5/Pp1pR1B1/1P1K2PP/R7 b - - 1 28",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@d4"
+      ],
+      "defending_pieces": [
+        "B@f5"
+      ],
+      "candidate_moves": [
+        "e6d4"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b4p/4PB2/2Pn4/Pp1pR1B1/1P1K2PP/R7 w - - 2 29",
+      "motif_type": "deflection",
+      "side": "w",
+      "attacking_pieces": [
+        "B@g6"
+      ],
+      "defending_pieces": [
+        "r@e8",
+        "r@d8"
+      ],
+      "candidate_moves": [
+        "f5g6"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b4p/4PB2/2Pn4/Pp1pR1B1/1P1K2PP/R7 w - - 2 29",
+      "motif_type": "hanging_piece",
+      "side": "w",
+      "attacking_pieces": [
+        "B@g6"
+      ],
+      "defending_pieces": [
+        "r@e8"
+      ],
+      "candidate_moves": [
+        "f5g6"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "deflection",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@e3",
+        "B@g3"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@e8"
+      ],
+      "defending_pieces": [
+        "P@e5",
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@a1"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "fork",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@a1",
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rr3/1pp3p1/2b3Bp/4P3/2Pn4/Pp1pR1B1/1P1K2PP/R7 b - - 3 29",
+      "motif_type": "trapped_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d4c2"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rB3/1pp3p1/2b4p/4P3/2P5/Pp1pR1B1/1PnK2PP/R7 b - - 0 30",
+      "motif_type": "relative_pin",
+      "side": "b",
+      "attacking_pieces": [
+        "r@e8"
+      ],
+      "defending_pieces": [
+        "P@e5",
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d8e8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rB3/1pp3p1/2b4p/4P3/2P5/Pp1pR1B1/1PnK2PP/R7 b - - 0 30",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@a1"
+      ],
+      "candidate_moves": [
+        "d8e8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rB3/1pp3p1/2b4p/4P3/2P5/Pp1pR1B1/1PnK2PP/R7 b - - 0 30",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d8e8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1rB3/1pp3p1/2b4p/4P3/2P5/Pp1pR1B1/1PnK2PP/R7 b - - 0 30",
+      "motif_type": "fork",
+      "side": "b",
+      "attacking_pieces": [
+        "n@c2"
+      ],
+      "defending_pieces": [
+        "R@a1",
+        "R@e3"
+      ],
+      "candidate_moves": [
+        "d8e8"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k2r3/1pp3p1/2b4p/4P3/2P5/Pp1pR1B1/1PnK2PP/3R4 b - - 1 31",
+      "motif_type": "hanging_piece",
+      "side": "b",
+      "attacking_pieces": [
+        "n@e3"
+      ],
+      "defending_pieces": [
+        "R@d1"
+      ],
+      "candidate_moves": [
+        "c2e3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1r4/1pp3p1/2b4p/4P3/2P5/Pp1pK1B1/1P4PP/3R4 w - - 1 33",
+      "motif_type": "hanging_piece",
+      "side": "w",
+      "attacking_pieces": [
+        "R@d3"
+      ],
+      "defending_pieces": [
+        "r@d8"
+      ],
+      "candidate_moves": [
+        "d1d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    },
+    {
+      "fen": "1k1r4/1pp3p1/2b4p/4P3/2P5/Pp1RK1B1/1P4PP/8 b - - 0 33",
+      "motif_type": "skewer",
+      "side": "b",
+      "attacking_pieces": [
+        "r@d3"
+      ],
+      "defending_pieces": [
+        "K@e3",
+        "B@g3"
+      ],
+      "candidate_moves": [
+        "d8d3"
+      ],
+      "executed": true,
+      "missed_opportunity": false,
+      "beneficial": true,
+      "eval_before_cp": null,
+      "eval_after_cp": null
+    }
+  ]
+}

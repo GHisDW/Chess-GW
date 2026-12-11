@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "positions": {
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -": {
+      "b1c3": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -2
+      }
+    },
+    "rnbqkbnr/pppppppp/8/8/8/2N5/PPPPPPPP/R1BQKBNR b KQkq -": {
+      "b8c6": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -50
+      }
+    },
+    "r1bqkbnr/pppppppp/2n5/8/8/2N5/PPPPPPPP/R1BQKBNR w KQkq -": {
+      "g1f3": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -4
+      }
+    },
+    "r1bqkbnr/pppppppp/2n5/8/8/2N2N2/PPPPPPPP/R1BQKB1R b KQkq -": {
+      "d7d5": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -34
+      }
+    },
+    "r1bqkbnr/ppp1pppp/2n5/3p4/8/2N2N2/PPPPPPPP/R1BQKB1R w KQkq d6": {
+      "e2e4": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": 3
+      }
+    },
+    "r1bqkbnr/ppp1pppp/2n5/3p4/4P3/2N2N2/PPPP1PPP/R1BQKB1R b KQkq e3": {
+      "d5d4": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -2
+      }
+    },
+    "r1bqkbnr/ppp1pppp/2n5/8/3pP3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "c3d5": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -16
+      }
+    },
+    "r1bqkbnr/ppp1pppp/2n5/3N4/3pP3/5N2/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "e7e6": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -8
+      }
+    },
+    "r1bqkbnr/ppp2ppp/2n1p3/3N4/3pP3/5N2/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "d5f4": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -35
+      }
+    },
+    "r1bqkbnr/ppp2ppp/2n1p3/8/3pPN2/5N2/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "e6e5": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": 42
+      }
+    },
+    "r1bqkbnr/ppp2ppp/2n5/4p3/3pPN2/5N2/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "f4d3": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -66
+      }
+    },
+    "r1bqkbnr/ppp2ppp/2n5/4p3/3pP3/3N1N2/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "f8d6": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": 59
+      }
+    },
+    "r1bqk1nr/ppp2ppp/2nb4/4p3/3pP3/3N1N2/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "c2c4": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -71
+      }
+    },
+    "r1bqk1nr/ppp2ppp/2nb4/4p3/2PpP3/3N1N2/PP1P1PPP/R1BQKB1R b KQkq c3": {
+      "d8e7": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": 56
+      }
+    },
+    "r1b1k1nr/ppp1qppp/2nb4/4p3/2PpP3/3N1N2/PP1P1PPP/R1BQKB1R w KQkq -": {
+      "d1c2": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": -33
+      }
+    },
+    "r1b1k1nr/ppp1qppp/2nb4/4p3/2PpP3/3N1N2/PPQP1PPP/R1B1KB1R b KQkq -": {
+      "c6b4": {
+        "count": 1,
+        "avg_cp_loss": 50.0,
+        "confidence": 0.493,
+        "max_opponent_elo": 1600,
+        "last_eval_cp_stm": 9
+      }
+    }
+  }
+}

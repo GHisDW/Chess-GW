@@ -1,0 +1,30 @@
+{
+  "total_matches": 1,
+  "wins": 0,
+  "losses": 0,
+  "draws": 1,
+  "by_color": {
+    "w": {
+      "wins": 0,
+      "losses": 0,
+      "draws": 0
+    },
+    "b": {
+      "wins": 0,
+      "losses": 0,
+      "draws": 0
+    }
+  },
+  "by_workflow": {
+    "self_play": {
+      "matches": 1,
+      "wins": 0,
+      "losses": 0,
+      "draws": 1
+    }
+  },
+  "total_blunders": 0,
+  "total_mistakes": 0,
+  "tactical_hits": 51,
+  "tactical_misses": 0
+}
