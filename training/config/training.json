@@ -48,6 +48,7 @@
   },
   "storage": {
     "base_dir": "training",
+    "history_json_file": "chesstraininghistory.json",
     "matches_file": "training/matches/games.jsonl",
     "pgn_dir": "training/matches/pgns",
     "archive_dir": "training/matches/archive",

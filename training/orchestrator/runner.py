@@ -35,8 +35,10 @@ class TrainingOrchestrator:
         engine: Optional[ChessGWEngineClient] = None,
     ) -> None:
         self.config = config
-        base_dir = config.get("storage", {}).get("base_dir", "training")
-        self.storage = storage or TrainingStorage(base_dir=base_dir)
+        st_cfg = config.get("storage", {})
+        base_dir = st_cfg.get("base_dir", "training")
+        history_file = st_cfg.get("history_json_file", "chesstraininghistory.json")
+        self.storage = storage or TrainingStorage(base_dir=base_dir, history_json_file=history_file)
         self.provider = provider
         self.engine = engine
         self.knowledge = KnowledgeAdapter(self.storage, config)

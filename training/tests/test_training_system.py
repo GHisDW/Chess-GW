@@ -234,7 +234,8 @@ class TestOrchestratorStorageAndRecovery(unittest.TestCase):
     def test_vs_stockfish_both_colors_and_pgn_persistence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = self._base_config(tmp)
-            storage = TrainingStorage(base_dir=tmp)
+            hist_path = os.path.join(tmp, "chesstraininghistory.json")
+            storage = TrainingStorage(base_dir=tmp, history_json_file=hist_path)
             provider = MockStockfishProvider(opponent_strength_elo=2000)
             orch = TrainingOrchestrator(cfg, storage=storage, provider=provider)
             summary = orch.run_session(workflow="vs_stockfish", max_matches=2)
@@ -250,10 +251,17 @@ class TestOrchestratorStorageAndRecovery(unittest.TestCase):
                 self.assertIn("[Event ", m["pgn"])
                 self.assertGreater(len(m["moves"]), 0)
 
+            with open(hist_path, "r", encoding="utf-8") as f:
+                hist = json.load(f)
+            self.assertEqual(len(hist), 2)
+            self.assertEqual(hist[0]["workflow"], "vs_stockfish")
+            self.assertIn("[Event ", hist[0]["pgn"])
+
     def test_self_play_workflow(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = self._base_config(tmp)
-            storage = TrainingStorage(base_dir=tmp)
+            hist_path = os.path.join(tmp, "chesstraininghistory.json")
+            storage = TrainingStorage(base_dir=tmp, history_json_file=hist_path)
             orch = TrainingOrchestrator(cfg, storage=storage)
             summary = orch.run_session(workflow="self_play", max_matches=1)
             self.assertEqual(summary["status"], "completed")
@@ -262,10 +270,16 @@ class TestOrchestratorStorageAndRecovery(unittest.TestCase):
             self.assertEqual(matches[0]["workflow"], "self_play")
             self.assertEqual(matches[0]["chessgw_color"], "both")
 
+            with open(hist_path, "r", encoding="utf-8") as f:
+                hist = json.load(f)
+            self.assertEqual(len(hist), 1)
+            self.assertEqual(hist[0]["workflow"], "self_play")
+            self.assertIn("[Event ", hist[0]["pgn"])
+
     def test_abrupt_stop_and_resume_recovery(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = self._base_config(tmp)
-            storage = TrainingStorage(base_dir=tmp)
+            storage = TrainingStorage(base_dir=tmp, history_json_file=os.path.join(tmp, "chesstraininghistory.json"))
             # Fail after 30 Stockfish calls -> interrupts mid-session
             failing_provider = MockStockfishProvider(fail_after=5)
             orch = TrainingOrchestrator(cfg, storage=storage, provider=failing_provider)
@@ -287,7 +301,7 @@ class TestOrchestratorStorageAndRecovery(unittest.TestCase):
     def test_benchmark_runner_baseline_vs_knowledge(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = self._base_config(tmp)
-            storage = TrainingStorage(base_dir=tmp)
+            storage = TrainingStorage(base_dir=tmp, history_json_file=os.path.join(tmp, "chesstraininghistory.json"))
             bench = BenchmarkRunner(cfg, storage=storage)
             report = bench.run(games_per_config=2, provider=MockStockfishProvider())
             self.assertIn("baseline", report)

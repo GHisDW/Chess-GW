@@ -95,9 +95,9 @@ def safe_load_json(path: str, default: Any, archive_dir: Optional[str] = None) -
 
 
 class TrainingStorage:
-    """Manages append-only match storage, PGN files, checkpoints, and backups."""
+    """Manages append-only match storage, PGN files, chesstraininghistory.json, checkpoints, and backups."""
 
-    def __init__(self, base_dir: str = "training") -> None:
+    def __init__(self, base_dir: str = "training", history_json_file: Optional[str] = "chesstraininghistory.json") -> None:
         self.base_dir = base_dir
         self.matches_dir = os.path.join(base_dir, "matches")
         self.pgn_dir = os.path.join(self.matches_dir, "pgns")
@@ -111,6 +111,7 @@ class TrainingStorage:
         self.checkpoint_path = os.path.join(self.matches_dir, "checkpoint.json")
         self.mistakes_jsonl = os.path.join(self.analysis_dir, "mistakes.jsonl")
         self.performance_path = os.path.join(self.analysis_dir, "performance.json")
+        self.history_json_path = history_json_file if history_json_file else os.path.join(base_dir, "chesstraininghistory.json")
 
         for d in (
             self.matches_dir,
@@ -139,7 +140,69 @@ class TrainingStorage:
         with open(self.all_pgn_path, "a", encoding="utf-8") as f:
             f.write(record["pgn"].rstrip() + "\n\n")
 
+        # Append compact PGN + metadata entry to chesstraininghistory.json without loading full file into RAM
+        self._append_to_history_json(record)
+
         return pgn_path
+
+    def _append_to_history_json(self, record: Dict[str, Any]) -> None:
+        entry = {
+            "match_id": record["match_id"],
+            "session_id": record["session_id"],
+            "workflow": record["workflow"],
+            "white": record["white"],
+            "black": record["black"],
+            "chessgw_color": record["chessgw_color"],
+            "result": record["result"],
+            "termination": record["termination"],
+            "plies": len(record["moves"]),
+            "timestamp_utc": record["timestamp_utc"],
+            "pgn": record["pgn"],
+        }
+        entry_json = json.dumps(entry, indent=2)
+        indented = "\n".join("  " + line for line in entry_json.splitlines())
+
+        parent = os.path.dirname(os.path.abspath(self.history_json_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+
+        if not os.path.exists(self.history_json_path) or os.path.getsize(self.history_json_path) == 0:
+            with open(self.history_json_path, "w", encoding="utf-8") as f:
+                f.write("[\n" + indented + "\n]\n")
+            return
+
+        with open(self.history_json_path, "rb+") as f:
+            f.seek(0, os.SEEK_END)
+            pos = f.tell() - 1
+            while pos >= 0:
+                f.seek(pos)
+                ch = f.read(1)
+                if ch == b"]":
+                    break
+                pos -= 1
+            if pos < 0:
+                # Corrupted or non-array file; overwrite cleanly
+                f.seek(0)
+                f.truncate()
+                f.write(("[\n" + indented + "\n]\n").encode("utf-8"))
+                return
+
+            # Check if array is empty ("[]")
+            check_pos = pos - 1
+            has_items = False
+            while check_pos >= 0:
+                f.seek(check_pos)
+                c = f.read(1)
+                if c in (b" ", b"\t", b"\r", b"\n"):
+                    check_pos -= 1
+                    continue
+                has_items = c != b"["
+                break
+
+            f.seek(pos)
+            prefix = ",\n" if has_items else "\n"
+            f.write((prefix + indented + "\n]\n").encode("utf-8"))
+            f.truncate()
 
     def append_mistake(self, mistake: Dict[str, Any]) -> None:
         required = {"fen", "side_to_move", "played_uci", "best_uci", "centipawn_loss", "severity"}

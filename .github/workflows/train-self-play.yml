@@ -12,6 +12,8 @@ jobs:
   train-self-play:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -41,6 +43,17 @@ jobs:
         run: |
           echo "::error::ABRUPT STOP: The Chess-GW Self-Play training workflow stopped abruptly (cancelled or failed)."
           python3 -m training.cli status || true
+
+      - name: Commit training history and knowledge to repository
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chesstraininghistory.json training/knowledge/ || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(training): record self-play games in chesstraininghistory.json"
+            git push
+          fi
 
       - name: Upload training PGNs, matches, and knowledge artifacts
         if: always()

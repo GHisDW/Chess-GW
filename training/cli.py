@@ -72,8 +72,10 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
-    base_dir = cfg.get("storage", {}).get("base_dir", "training")
-    storage = TrainingStorage(base_dir=base_dir)
+    st_cfg = cfg.get("storage", {})
+    base_dir = st_cfg.get("base_dir", "training")
+    history_file = st_cfg.get("history_json_file", "chesstraininghistory.json")
+    storage = TrainingStorage(base_dir=base_dir, history_json_file=history_file)
 
     if args.command == "start":
         if args.provider:
