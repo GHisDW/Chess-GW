@@ -1,0 +1,60 @@
+name: Train Chess-GW vs Stockfish (Continuous)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_matches:
+        description: "Max matches (leave empty or 0 for continuous until workflow stops)"
+        required: false
+        default: "0"
+      provider:
+        description: "Stockfish provider (chessvox, stockfish_online, stockfishapi)"
+        required: false
+        default: "chessvox"
+
+jobs:
+  train-vs-stockfish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Chess-GW engine
+        run: cargo build --release --bin chessgw-engine
+
+      - name: Run continuous training vs Stockfish
+        env:
+          STOCKFISH_API_KEY: ${{ secrets.STOCKFISH_API_KEY }}
+        run: |
+          if [ "${{ inputs.max_matches }}" = "0" ] || [ -z "${{ inputs.max_matches }}" ]; then
+            python3 -m training.cli start --workflow vs_stockfish --provider "${{ inputs.provider }}" --continuous
+          else
+            python3 -m training.cli start --workflow vs_stockfish --provider "${{ inputs.provider }}" --max-matches "${{ inputs.max_matches }}"
+          fi
+
+      - name: Report abrupt workflow stop
+        if: cancelled() || failure()
+        run: |
+          echo "::error::ABRUPT STOP: The Chess-GW vs Stockfish training workflow stopped abruptly (cancelled or failed)."
+          python3 -m training.cli status || true
+
+      - name: Upload training PGNs, matches, and knowledge artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-vs-stockfish-artifacts
+          path: |
+            training/matches/
+            training/knowledge/
+            training/analysis/
+            training/reports/
