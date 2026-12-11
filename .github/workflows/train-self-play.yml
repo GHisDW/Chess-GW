@@ -1,0 +1,82 @@
+name: Train Chess-GW Self-Play (Continuous)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_matches:
+        description: "Max matches (0 for continuous until workflow stops)"
+        required: false
+        default: "0"
+
+jobs:
+  train-self-play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Chess-GW engine
+        run: cargo build --release --bin chessgw-engine
+
+      - name: Run continuous self-play training
+        env:
+          INPUT_MAX_MATCHES: ${{ inputs.max_matches }}
+        run: |
+          if [ -z "$INPUT_MAX_MATCHES" ]; then
+            INPUT_MAX_MATCHES="0"
+          fi
+          if ! [[ "$INPUT_MAX_MATCHES" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid max_matches '$INPUT_MAX_MATCHES' (must be a non-negative integer)"
+            exit 1
+          fi
+          if [ "$INPUT_MAX_MATCHES" = "0" ]; then
+            python3 -m training.cli start --workflow self_play --continuous --resume-if-exists
+          else
+            python3 -m training.cli start --workflow self_play --max-matches "$INPUT_MAX_MATCHES" --resume-if-exists
+          fi
+
+      - name: Report abrupt workflow stop
+        if: cancelled() || failure()
+        run: |
+          echo "::error::ABRUPT STOP: The Chess-GW Self-Play training workflow stopped abruptly (cancelled or failed)."
+          python3 -m training.cli status || true
+
+      - name: Commit training history, checkpoint, and knowledge to repository
+        if: always()
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chesstraininghistory.json training/knowledge/ training/matches/checkpoint.json training/analysis/performance.json || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(training): record self-play games and checkpoint"
+            git pull --rebase origin "$TARGET_BRANCH" || true
+            git push origin "HEAD:$TARGET_BRANCH"
+          fi
+
+      - name: Upload training PGNs, matches, and knowledge artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-self-play-artifacts
+          path: |
+            chesstraininghistory.json
+            training/matches/
+            training/knowledge/
+            training/analysis/
+            training/reports/

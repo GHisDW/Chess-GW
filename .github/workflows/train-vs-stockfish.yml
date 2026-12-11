@@ -1,0 +1,100 @@
+name: Train Chess-GW vs Stockfish (Continuous)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_matches:
+        description: "Max matches (0 for continuous until workflow stops)"
+        required: false
+        default: "0"
+      provider:
+        description: "Stockfish provider"
+        type: choice
+        required: false
+        default: "chessvox"
+        options:
+          - chessvox
+          - stockfish_online
+          - stockfishapi
+
+jobs:
+  train-vs-stockfish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Chess-GW engine
+        run: cargo build --release --bin chessgw-engine
+
+      - name: Run continuous training vs Stockfish
+        env:
+          STOCKFISH_API_KEY: ${{ secrets.STOCKFISH_API_KEY }}
+          INPUT_MAX_MATCHES: ${{ inputs.max_matches }}
+          INPUT_PROVIDER: ${{ inputs.provider }}
+        run: |
+          case "$INPUT_PROVIDER" in
+            chessvox|stockfish_online|stockfishapi) ;;
+            *)
+              echo "::error::Invalid provider '$INPUT_PROVIDER'"
+              exit 1
+              ;;
+          esac
+          if [ -z "$INPUT_MAX_MATCHES" ]; then
+            INPUT_MAX_MATCHES="0"
+          fi
+          if ! [[ "$INPUT_MAX_MATCHES" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid max_matches '$INPUT_MAX_MATCHES' (must be a non-negative integer)"
+            exit 1
+          fi
+          if [ "$INPUT_MAX_MATCHES" = "0" ]; then
+            python3 -m training.cli start --workflow vs_stockfish --provider "$INPUT_PROVIDER" --continuous --resume-if-exists
+          else
+            python3 -m training.cli start --workflow vs_stockfish --provider "$INPUT_PROVIDER" --max-matches "$INPUT_MAX_MATCHES" --resume-if-exists
+          fi
+
+      - name: Report abrupt workflow stop
+        if: cancelled() || failure()
+        run: |
+          echo "::error::ABRUPT STOP: The Chess-GW vs Stockfish training workflow stopped abruptly (cancelled or failed)."
+          python3 -m training.cli status || true
+
+      - name: Commit training history, checkpoint, and knowledge to repository
+        if: always()
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chesstraininghistory.json training/knowledge/ training/matches/checkpoint.json training/analysis/performance.json || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(training): record vs-stockfish games and checkpoint"
+            git pull --rebase origin "$TARGET_BRANCH" || true
+            git push origin "HEAD:$TARGET_BRANCH"
+          fi
+
+      - name: Upload training PGNs, matches, and knowledge artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-vs-stockfish-artifacts
+          path: |
+            chesstraininghistory.json
+            training/matches/
+            training/knowledge/
+            training/analysis/
+            training/reports/

@@ -3,3 +3,9 @@
 __pycache__/
 *.pyc
 electron-app/node_modules/
+training/matches/games.jsonl
+training/matches/pgns/
+training/matches/archive/
+training/matches/.stop
+training/analysis/mistakes.jsonl
+training/reports/benchmark_report.json

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "engine": {
+    "binary_path": "target/release/chessgw-engine.exe",
+    "fallback_binary_path": "target/release/chessgw-engine",
+    "version": "0.1.0",
+    "search_depth": 4,
+    "move_time_ms": 500
+  },
+  "training": {
+    "workflow": "vs_stockfish",
+    "continuous_mode": false,
+    "max_matches": 10,
+    "alternate_colors": true,
+    "delay_between_matches_sec": 1.0,
+    "max_moves_per_game": 200,
+    "checkpoint_frequency": 1,
+    "use_stockfish_analysis": true
+  },
+  "stockfish": {
+    "provider": "chessvox",
+    "depth": 8,
+    "movetime_ms": 1000,
+    "timeout_sec": 15,
+    "max_retries": 3,
+    "min_request_interval_sec": 0.6,
+    "api_request_limit_per_session": 2000,
+    "providers": {
+      "chessvox": {
+        "base_url": "https://chessvox.com/api/v1/best-move",
+        "requires_api_key": false,
+        "api_key_env": null,
+        "opponent_strength_elo": 2600
+      },
+      "stockfish_online": {
+        "base_url": "https://stockfish.online/api/s/v2.php",
+        "requires_api_key": false,
+        "api_key_env": null,
+        "opponent_strength_elo": 2600
+      },
+      "stockfishapi": {
+        "base_url": "https://stockfishapi.com/v1",
+        "requires_api_key": true,
+        "api_key_env": "STOCKFISH_API_KEY",
+        "opponent_strength_elo": 2600
+      }
+    }
+  },
+  "storage": {
+    "base_dir": "training",
+    "history_json_file": "chesstraininghistory.json",
+    "matches_file": "training/matches/games.jsonl",
+    "pgn_dir": "training/matches/pgns",
+    "archive_dir": "training/matches/archive",
+    "checkpoint_file": "training/matches/checkpoint.json",
+    "automatic_backups": true,
+    "backup_frequency_matches": 5
+  },
+  "knowledge_integration": {
+    "enabled": true,
+    "min_sample_count": 2,
+    "max_allowed_centipawn_loss": 35,
+    "min_confidence_score": 0.6,
+    "min_opponent_elo": 1500
+  }
+}
