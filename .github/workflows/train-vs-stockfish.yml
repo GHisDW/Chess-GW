@@ -43,6 +43,7 @@ jobs:
 
       - name: Run continuous training vs Stockfish
         env:
+          PYTHONUNBUFFERED: "1"
           STOCKFISH_API_KEY: ${{ secrets.STOCKFISH_API_KEY }}
           INPUT_MAX_MATCHES: ${{ inputs.max_matches }}
           INPUT_PROVIDER: ${{ inputs.provider }}
@@ -80,7 +81,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add chesstraininghistory.json training/knowledge/ training/matches/checkpoint.json training/analysis/performance.json || true
+          for p in chesstraininghistory.json training/knowledge training/matches/checkpoint.json training/analysis/performance.json; do
+            if [ -e "$p" ]; then
+              git add "$p"
+            fi
+          done
           if ! git diff --cached --quiet; then
             git commit -m "chore(training): record vs-stockfish games and checkpoint"
             git pull --rebase origin "$TARGET_BRANCH" || true

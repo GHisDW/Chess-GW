@@ -22,8 +22,8 @@
     "depth": 8,
     "movetime_ms": 1000,
     "timeout_sec": 15,
-    "max_retries": 3,
-    "min_request_interval_sec": 0.6,
+    "max_retries": 4,
+    "min_request_interval_sec": 2.0,
     "api_request_limit_per_session": 2000,
     "providers": {
       "chessvox": {

@@ -77,7 +77,12 @@ class StockfishProvider(ABC):
                 if e.code == 429:
                     if attempt == self.max_retries:
                         raise RateLimitError(f"{self.name}: rate limit exceeded (HTTP 429)") from e
-                    time.sleep(min(2.0 ** (attempt + 1), 15.0))
+                    retry_after = e.headers.get("Retry-After") if e.headers else None
+                    try:
+                        wait_sec = float(retry_after) if retry_after else float(5 * (2 ** attempt))
+                    except ValueError:
+                        wait_sec = float(5 * (2 ** attempt))
+                    time.sleep(min(wait_sec, 60.0))
                     continue
                 if e.code >= 500 and attempt < self.max_retries:
                     time.sleep(min(1.5 ** (attempt + 1), 10.0))
