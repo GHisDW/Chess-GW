@@ -298,6 +298,39 @@ class TestOrchestratorStorageAndRecovery(unittest.TestCase):
             self.assertEqual(summary2["status"], "completed")
             self.assertEqual(summary2["completed_matches"], 2)
 
+    def test_stockfish_eval_pairing_uses_exact_pre_and_post_fens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._base_config(tmp)
+            cfg["training"]["use_stockfish_analysis"] = True
+            storage = TrainingStorage(base_dir=tmp, history_json_file=os.path.join(tmp, "chesstraininghistory.json"))
+
+            queried_fens: list[str] = []
+
+            def eval_by_fen(board: BoardState) -> tuple[str | None, int]:
+                queried_fens.append(board.to_fen())
+                legal = board.generate_legal_moves()
+                if not legal:
+                    return None, 0
+                # Encode side-to-move deterministically into eval_cp so we can verify pairing
+                return legal[0].to_uci(), 100 if board.side_to_move == "w" else -100
+
+            provider = MockStockfishProvider(move_fn=eval_by_fen)
+            orch = TrainingOrchestrator(cfg, storage=storage, provider=provider)
+            orch.run_session(workflow="vs_stockfish", max_matches=1)
+
+            matches = list(storage.iter_matches())
+            self.assertEqual(len(matches), 1)
+            gw_moves = [m for m in matches[0]["moves"] if m["side_to_move"] == "w"]
+            self.assertGreater(len(gw_moves), 0)
+            for mv in gw_moves[:-1]:
+                # Pre-move FEN had White to move (+100), post-move FEN had Black to move (-100)
+                self.assertEqual(mv["stockfish_eval_before_cp"], 100)
+                self.assertEqual(mv["stockfish_eval_after_cp"], -100)
+                self.assertIsNotNone(mv["stockfish_best_uci"])
+                self.assertIn(mv["fen_before"], queried_fens)
+            self.assertEqual(gw_moves[-1]["stockfish_eval_before_cp"], 100)
+            self.assertIn(gw_moves[-1]["stockfish_eval_after_cp"], (-100, 10000, 0))
+
     def test_benchmark_runner_baseline_vs_knowledge(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = self._base_config(tmp)

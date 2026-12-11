@@ -34,6 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     p_start.add_argument("--max-matches", type=int, help="Maximum matches to play")
     p_start.add_argument("--continuous", action="store_true", help="Run continuously until stopped")
     p_start.add_argument("--provider", help="Override Stockfish provider (chessvox, stockfish_online, stockfishapi, mock)")
+    p_start.add_argument(
+        "--resume-if-exists",
+        action="store_true",
+        help="Resume from existing checkpoint if one exists for the selected workflow",
+    )
 
     # resume
     p_resume = sub.add_parser("resume", help="Resume an interrupted training session")
@@ -80,12 +85,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "start":
         if args.provider:
             cfg.setdefault("stockfish", {})["provider"] = args.provider
+        should_resume = False
+        if args.resume_if_exists:
+            cp = storage.load_checkpoint()
+            target_wf = args.workflow or cfg.get("training", {}).get("workflow", "vs_stockfish")
+            if cp and cp.get("workflow") == target_wf:
+                should_resume = True
         orch = TrainingOrchestrator(cfg, storage=storage)
         summary = orch.run_session(
             workflow=args.workflow,
             max_matches=args.max_matches,
             continuous=True if args.continuous else None,
-            resume=False,
+            resume=should_resume,
         )
         print(json.dumps(summary, indent=2))
         return 1 if summary["status"] == "abruptly_stopped" else 0

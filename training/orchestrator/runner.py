@@ -275,7 +275,7 @@ class TrainingOrchestrator:
         san_moves: List[str] = []
         termination = "normal"
         result = "*"
-        last_sf_eval: Optional[int] = None
+        use_sf_analysis = bool(self.config.get("training", {}).get("use_stockfish_analysis", False))
 
         for ply in range(1, max_moves * 2 + 1):
             game_state = board.game_status()
@@ -289,12 +289,21 @@ class TrainingOrchestrator:
             is_gw_turn = workflow == "self_play" or side == chessgw_color
 
             engine_eval_stm: Optional[int] = None
-            sf_before_cp: Optional[int] = last_sf_eval
+            sf_before_cp: Optional[int] = None
             sf_after_cp: Optional[int] = None
             sf_best_uci: Optional[str] = None
             eval_source = "chessgw_search"
 
             if is_gw_turn:
+                if provider is not None and use_sf_analysis:
+                    try:
+                        pre = provider.get_best_move(fen_before, depth=sf_depth, movetime_ms=sf_movetime_ms)
+                        sf_before_cp = pre.eval_cp
+                        sf_best_uci = pre.best_move_uci
+                    except ProviderError:
+                        sf_before_cp = None
+                        sf_best_uci = None
+
                 res, sel_source = self.knowledge.select_move(
                     board, engine, depth=engine_depth, movetime_ms=engine_movetime_ms
                 )
@@ -325,16 +334,21 @@ class TrainingOrchestrator:
             board_before = board.copy()
             board.apply_move(legal_mv)
 
-            # Optional Stockfish post-move eval when provider is active and it was Chess-GW's turn
-            if is_gw_turn and provider is not None and self.config.get("training", {}).get("use_stockfish_analysis", False):
-                try:
-                    post = provider.get_best_move(board.to_fen(), depth=sf_depth, movetime_ms=sf_movetime_ms)
-                    sf_after_cp = post.eval_cp
-                    last_sf_eval = post.eval_cp
-                except ProviderError:
-                    sf_after_cp = None
-            elif not is_gw_turn:
-                last_sf_eval = sf_before_cp
+            # Evaluate the exact post-move position for Chess-GW's move
+            if is_gw_turn and provider is not None and use_sf_analysis:
+                post_status = board.game_status()
+                if post_status == "ongoing":
+                    try:
+                        post = provider.get_best_move(board.to_fen(), depth=sf_depth, movetime_ms=sf_movetime_ms)
+                        sf_after_cp = post.eval_cp
+                    except ProviderError:
+                        sf_after_cp = None
+                elif post_status == "checkmate_black":
+                    sf_after_cp = 10000
+                elif post_status == "checkmate_white":
+                    sf_after_cp = -10000
+                else:
+                    sf_after_cp = 0
 
             motifs = analyze_move_tactics(
                 board_before,
