@@ -1,9 +1,14 @@
 {
   "name": "chessgw-electron",
+  "productName": "ChessGW",
   "version": "1.0.0",
+  "description": "ChessGW desktop app - play, watch self-play, and face the ChessVox bot",
   "main": "main.js",
+  "private": true,
   "scripts": {
-    "start": "electron ."
+    "build": "cargo build --release --bin chessgw-engine --manifest-path ../Cargo.toml",
+    "start": "electron .",
+    "dev": "npm run build && electron ."
   },
   "devDependencies": {
     "electron": "^28.0.0"

@@ -1,6 +1,13 @@
+'use strict';
+
 const { contextBridge, ipcRenderer } = require('electron');
 
+// The renderer has no direct Node access. It talks to the main process
+// through these small, purpose-built functions.
 contextBridge.exposeInMainWorld('chessGW', {
-  requestMove: (fen, depth) => ipcRenderer.send('engine-move-request', { fen, depth }),
-  onEngineMove: (callback) => ipcRenderer.on('engine-move', (event, move) => callback(move))
+  getEngineMove: (fen, depth) => ipcRenderer.invoke('engine:move', { fen, depth }),
+  getBotMove: (fen, depth) => ipcRenderer.invoke('bot:move', { fen, depth }),
+  getEngineStatus: () => ipcRenderer.invoke('engine:status'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  savePgn: (text, suggestedName) => ipcRenderer.invoke('pgn:save', { text, suggestedName }),
 });
