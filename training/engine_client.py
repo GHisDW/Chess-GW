@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 import subprocess
-from typing import Optional
+from typing import List, Optional
+
+
+@dataclass
+class BranchLine:
+    rank: int
+    depth: int
+    score_cp: Optional[int]
+    mate_in: Optional[int]
+    pv: List[str]
 
 
 @dataclass
@@ -13,6 +22,9 @@ class EngineMoveResult:
     best_move_uci: Optional[str]
     eval_cp_stm: Optional[int]  # Centipawns from side-to-move perspective
     depth_reached: Optional[int]
+    branches: List[BranchLine] = field(default_factory=list)
+    plan: Optional[str] = None
+    book: Optional[str] = None
 
 
 class ChessGWEngineClient:
@@ -28,7 +40,6 @@ class ChessGWEngineClient:
             return primary
         if fallback and os.path.exists(fallback):
             return fallback
-        # Also check debug build if release not yet built
         for candidate in (
             "target/release/chessgw-engine.exe",
             "target/release/chessgw-engine",
@@ -76,6 +87,12 @@ class ChessGWEngineClient:
             if s.startswith(prefix):
                 return lines
 
+    def set_option(self, name: str, value) -> None:
+        self.start()
+        self._send(f"setoption name {name} value {value}")
+        self._send("isready")
+        self._read_until("readyok")
+
     def new_game(self) -> None:
         self.start()
         self._send("ucinewgame")
@@ -87,8 +104,11 @@ class ChessGWEngineClient:
         fen: str,
         depth: int = 4,
         movetime_ms: Optional[int] = None,
+        use_book: Optional[bool] = None,
     ) -> EngineMoveResult:
         self.start()
+        if use_book is not None:
+            self.set_option("OwnBook", "true" if use_book else "false")
         self._send(f"position fen {fen}")
         if movetime_ms is not None and movetime_ms > 0:
             self._send(f"go depth {depth} movetime {movetime_ms}")
@@ -99,32 +119,76 @@ class ChessGWEngineClient:
         best_uci: Optional[str] = None
         last_score: Optional[int] = None
         last_depth: Optional[int] = None
+        branches: dict[int, BranchLine] = {}
+        plan: Optional[str] = None
+        book: Optional[str] = None
 
         for line in lines:
             tokens = line.split()
-            if line.startswith("info "):
-                if "depth" in tokens:
-                    idx = tokens.index("depth")
-                    if idx + 1 < len(tokens):
-                        try:
-                            last_depth = int(tokens[idx + 1])
-                        except ValueError:
-                            pass
+            if line.startswith("info string "):
+                body = line[len("info string "):]
+                if body.startswith("plan "):
+                    plan = body.split()[1]
+                elif body.startswith("book "):
+                    book = body[len("book "):].strip()
+            elif line.startswith("info "):
+                depth_i = tokens.index("depth") + 1 if "depth" in tokens else None
+                d = None
+                if depth_i is not None and depth_i < len(tokens):
+                    try:
+                        d = int(tokens[depth_i])
+                    except ValueError:
+                        pass
+                score = None
+                mate = None
                 if "score" in tokens and "cp" in tokens:
                     idx = tokens.index("cp")
                     if idx + 1 < len(tokens):
                         try:
-                            last_score = int(tokens[idx + 1])
+                            score = int(tokens[idx + 1])
                         except ValueError:
                             pass
+                elif "score" in tokens and "mate" in tokens:
+                    idx = tokens.index("mate")
+                    if idx + 1 < len(tokens):
+                        try:
+                            mate = int(tokens[idx + 1])
+                        except ValueError:
+                            pass
+                pv = []
+                if "pv" in tokens:
+                    pv = tokens[tokens.index("pv") + 1:]
+                if "multipv" in tokens:
+                    idx = tokens.index("multipv")
+                    if idx + 1 < len(tokens):
+                        try:
+                            rank = int(tokens[idx + 1])
+                            branches[rank] = BranchLine(
+                                rank=rank,
+                                depth=d or 0,
+                                score_cp=score,
+                                mate_in=mate,
+                                pv=pv,
+                            )
+                        except ValueError:
+                            pass
+                else:
+                    if d is not None:
+                        last_depth = d
+                    if score is not None or mate is not None:
+                        last_score = score
             elif line.startswith("bestmove "):
                 if len(tokens) >= 2 and tokens[1] != "0000":
                     best_uci = tokens[1]
 
+        ordered = [branches[k] for k in sorted(branches)]
         return EngineMoveResult(
             best_move_uci=best_uci,
             eval_cp_stm=last_score,
             depth_reached=last_depth,
+            branches=ordered,
+            plan=plan,
+            book=book,
         )
 
     def close(self) -> None:

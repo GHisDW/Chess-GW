@@ -21,6 +21,14 @@ pub struct Board {
     pub hash: u64,
 }
 
+/// Information needed to undo a null move (passing the turn).
+#[derive(Clone, Debug)]
+pub struct NullUndo {
+    pub en_passant: Option<Square>,
+    pub halfmove_clock: u32,
+    pub hash: u64,
+}
+
 /// Information needed to undo a move exactly as it was before `make_move`.
 #[derive(Clone, Debug)]
 pub struct UndoState {
@@ -371,6 +379,38 @@ impl Board {
         self.hash ^= z.side_to_move;
 
         undo
+    }
+
+    /// Pass the turn without moving a piece (used by null-move pruning).
+    pub fn make_null_move(&mut self) -> NullUndo {
+        let z = zobrist();
+        let undo = NullUndo {
+            en_passant: self.en_passant,
+            halfmove_clock: self.halfmove_clock,
+            hash: self.hash,
+        };
+        if let Some(epsq) = self.en_passant {
+            self.hash ^= z.en_passant_file[file_of(epsq) as usize];
+        }
+        self.en_passant = None;
+        self.side_to_move = self.side_to_move.opposite();
+        self.hash ^= z.side_to_move;
+        self.halfmove_clock += 1;
+        undo
+    }
+
+    pub fn unmake_null_move(&mut self, undo: NullUndo) {
+        self.side_to_move = self.side_to_move.opposite();
+        self.en_passant = undo.en_passant;
+        self.halfmove_clock = undo.halfmove_clock;
+        self.hash = undo.hash;
+    }
+
+    /// Stable key for openings and learning: piece placement, side to move
+    /// and castling rights (no clocks, no en passant square).
+    pub fn key3(&self) -> String {
+        let fen = self.to_fen();
+        fen.split_whitespace().take(3).collect::<Vec<_>>().join(" ")
     }
 
     pub fn unmake_move(&mut self, undo: UndoState) {

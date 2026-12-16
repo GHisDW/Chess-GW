@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('chessGW', {
   getEngineStatus: () => ipcRenderer.invoke('engine:status'),
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
   savePgn: (text, suggestedName) => ipcRenderer.invoke('pgn:save', { text, suggestedName }),
+  autoSavePgn: (text, suggestedName) => ipcRenderer.invoke('pgn:auto', { text, suggestedName }),
 });

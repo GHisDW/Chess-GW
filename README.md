@@ -6,7 +6,19 @@ An offline, formula-driven chess engine written in Rust, with a desktop app
 - **Play** the engine as White.
 - **Watch** the engine play itself live, move by move.
 - **Challenge** ChessVox, a hosted Stockfish bot, and watch ChessGW play it.
-- **Copy or save the PGN** at any time, even mid-game.
+- **Copy or save the PGN** at any time, even mid-game. Finished games are
+also saved automatically under the app's user-data `games/` folder.
+- **See the engine think:** the side panel shows its top 5 branches (candidate
+move, predicted reply, score), the opening book line and the plan
+(offensive / defensive / balanced).
+- **Different openings each game:** the built-in opening book picks among
+near-equal book moves with a seeded random choice.
+- **No draw loops:** the engine remembers game positions and avoids threefold
+repetition; it plays on instead of repeating when it is not winning.
+- **Learns from saved games:** `matches/train_engine.py` reviews every PGN,
+labels the engine's moves (brilliant, great, best, excellent, good,
+inaccuracy, mistake, blunder) and saves move experience to
+`data/learning/experience.tsv`. The engine loads this at startup.
 
 ## Requirements
 
@@ -116,29 +128,36 @@ Chess-GW/
 |---|---|
 | Legal move generation (castling, en passant, promotion), check/mate/stalemate | Implemented; perft(4) = 197281 verified; tests pass |
 | FEN parsing/serialization, Zobrist hashing | Implemented |
-| Search: negamax + alpha-beta, iterative deepening, quiescence, MVV-LVA ordering, transposition table | Implemented |
-| Evaluation: material, piece-square tables, pawn structure, mobility, king shield, bishop pair | Implemented |
-| Null-move pruning, late move reductions, aspiration windows, killers/history | Not implemented — see `docs/ENGINE_STRENGTHENING.md` |
-| UCI: `uci`, `isready`, `ucinewgame`, `position`, `go depth`/`go movetime`, `stop`, `quit` | Implemented |
-| UCI clock-based time management, `setoption`, pondering | Not implemented |
-| Desktop app: modes, live board, pause/resume, move delay, PGN copy/save, threefold/fifty-move/insufficient-material draws | Implemented |
+| Search: negamax + alpha-beta, iterative deepening, quiescence (in-check fixed), PVS, late move reductions, null-move pruning, check extensions, killers/history, fixed-size TT, repetition/fifty-move awareness, top-5 MultiPV branches | Implemented |
+| Evaluation: tapered midgame/endgame, material, PST, pawn structure, mobility, king shield, bishop pair, attack pressure + position plan (offensive/defensive/balanced) | Implemented |
+| Opening book with variety (built-in 40 lines, 166 positions) | Implemented |
+| Learning from reviewed games (`data/learning/experience.tsv`) | Implemented |
+| Aspiration windows, static exchange evaluation (SEE), pawn structure cache | Not implemented — see `docs/ENGINE_STRENGTHENING.md` |
+| UCI: `uci`, `isready`, `setoption` (OwnBook, MultiPV, BookVariety, Learning), `ucinewgame`, `position`, `go depth`/`go movetime`, `stop`, `quit` | Implemented |
+| UCI clock-based time management, pondering | Not implemented |
+| Desktop app: modes, live board, pause/resume, move delay, PGN copy/save + auto-save, top-5 branches panel, plan label, threefold/fifty-move/insufficient-material draws | Implemented |
 | ChessVox opponent | Implemented (HTTPS from Electron main process) |
 | Training subsystem (Python): self-play and vs-Stockfish matches, PGN storage, GitHub workflows | Implemented |
+| Game review + learning tool (`matches/train_engine.py`) | Implemented |
 | RAM detection | Linux only (`/proc/meminfo`); Windows/macOS not implemented |
 | GPU/VRAM detection | Not implemented (GPU is optional everywhere) |
 
 ## Known limitations
 
-- **Engine strength is modest.** The search has no null-move pruning, late
-  move reductions, PVS, aspiration windows or killer/history heuristics yet.
-  Concrete, low-CPU improvements are listed in `docs/ENGINE_STRENGTHENING.md`.
+- **Engine strength is modest but higher than 0.1.0.** It now uses PVS,
+  late move reductions, null-move pruning, check extensions, killer/history
+  ordering, tapered evaluation and a top-5 branch search, all single-threaded
+  with no neural network. Aspiration windows, SEE and clock-based time
+  management are still missing; see `docs/ENGINE_STRENGTHENING.md`.
 - **ChessVox needs internet** and is rate-limited. Bot moves are paced about
   3 seconds apart; heavy use can still get HTTP 429 responses (the app retries,
   then reports the error).
 - **The UI's chess rules are a second implementation** (JavaScript) that
   mirrors the Rust move generator. Both are tested separately, but they are
   not shared code.
-- **Knowledge libraries are loaded but not used by search.**
+- **Knowledge libraries (JSON) are loaded but search uses the built-in book.**
+- **Learning is tabular and small.** It only re-weights root moves for exact
+  positions seen in reviewed games. It is not a neural network.
 - **RAM detection only works on Linux**; GPU detection is a stub.
 - **Packaging:** there is no installer/executable build config; the app runs
   from source with `npm install`, `npm run build`, `npm start`.
@@ -151,6 +170,20 @@ Chess-GW/
 (self-play and vs hosted Stockfish). The GitHub workflows
 `.github/workflows/train-self-play.yml` and `train-vs-stockfish.yml` run it
 and commit PGN/history artifacts back to the repository.
+
+### Review saved games and learn
+
+```bash
+# from the workspace root (next to Chess-GW/)
+python3 matches/train_engine.py matches/pgns/round2-selfplay matches/pgns/round2-vs-bot \
+  --out matches/analysis-round2/training --depth 3
+```
+
+For every ChessGW move the tool asks the engine (book off) for the best move
+and score, measures the centipawn loss of the played move, labels it, writes
+one JSON review per game, and updates `Chess-GW/data/learning/experience.tsv`.
+At the next start the engine loads that file and gives root moves a bonus
+(see `src/learning.rs`).
 
 ## License
 

@@ -261,8 +261,13 @@ fn push_castling_moves(board: &Board, color: Color, moves: &mut Vec<Move>) {
 /// All pseudo-legal moves for the side to move (does not yet exclude moves
 /// that leave the mover's own king in check).
 pub fn generate_pseudo_legal_moves(board: &Board) -> Vec<Move> {
+    generate_pseudo_legal_moves_for(board, board.side_to_move)
+}
+
+/// All pseudo-legal moves for `color` (used by mobility evaluation without
+/// cloning the board to flip the side to move).
+pub fn generate_pseudo_legal_moves_for(board: &Board, color: Color) -> Vec<Move> {
     let mut moves = Vec::with_capacity(48);
-    let color = board.side_to_move;
     for from in 0..64u8 {
         let Some(piece) = board.squares[from as usize] else { continue };
         if piece.color != color {

@@ -14,6 +14,7 @@ path = "src/lib.rs"
 name = "chessgw-engine"
 path = "src/main.rs"
 
+
 # INTENTIONALLY ZERO EXTERNAL DEPENDENCIES.
 #
 # The engine core is std-only, so it builds offline and stays portable and easy to audit.

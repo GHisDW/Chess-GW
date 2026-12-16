@@ -10,6 +10,8 @@ pub mod evaluation;
 pub mod hardware;
 pub mod interface;
 pub mod knowledge;
+pub mod learning;
 pub mod memory;
+pub mod opening_book;
 pub mod search;
 pub mod training;

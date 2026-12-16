@@ -101,7 +101,7 @@ class Engine {
     }
 
     return new Promise((resolve, reject) => {
-      const info = { depth: 0, scoreCp: null, mateIn: null, pv: [] };
+      const info = { depth: 0, scoreCp: null, mateIn: null, pv: [], branches: [], plan: null, book: null };
       let current;
       const finish = (err, result) => {
         if (this.pending !== current) return;
@@ -119,11 +119,31 @@ class Engine {
         timer,
         reject,
         onLine: (line) => {
-          if (line.startsWith('info ')) {
+          if (line.startsWith('info string ')) {
+            const s = line.slice('info string '.length);
+            const plan = s.match(/^plan (offensive|defensive|balanced)/);
+            if (plan) info.plan = plan[1];
+            if (s.startsWith('book ')) info.book = s.slice(5).trim();
+          } else if (line.startsWith('info ')) {
             const d = line.match(/\bdepth (\d+)/);
-            if (d) info.depth = Number(d[1]);
+            const nd = d ? Number(d[1]) : info.depth;
+            if (nd > info.depth) info.branches = [];
+            if (d) info.depth = nd;
             const cp = line.match(/\bscore cp (-?\d+)/);
             const mate = line.match(/\bscore mate (-?\d+)/);
+            const pv = line.match(/\bpv (.+)$/);
+            const mp = line.match(/\bmultipv (\d+)/);
+            if (mp) {
+              const idx = Number(mp[1]) - 1;
+              info.branches[idx] = {
+                rank: idx + 1,
+                depth: info.depth,
+                scoreCp: cp ? Number(cp[1]) : null,
+                mateIn: mate ? Number(mate[1]) : null,
+                pv: pv ? pv[1].trim().split(/\s+/) : [],
+              };
+              return;
+            }
             if (cp) {
               info.scoreCp = Number(cp[1]);
               info.mateIn = null;
@@ -131,7 +151,6 @@ class Engine {
               info.mateIn = Number(mate[1]);
               info.scoreCp = null;
             }
-            const pv = line.match(/\bpv (.+)$/);
             if (pv) info.pv = pv[1].trim().split(/\s+/);
           } else if (line.startsWith('bestmove')) {
             const parts = line.split(/\s+/);
@@ -146,6 +165,9 @@ class Engine {
               scoreCp: info.scoreCp,
               mateIn: info.mateIn,
               pv: info.pv,
+              branches: info.branches.filter(Boolean),
+              plan: info.plan,
+              book: info.book,
             });
           }
         },

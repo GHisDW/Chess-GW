@@ -1,5 +1,25 @@
 # Making ChessGW stronger without neural networks or heavy CPU use
 
+## Status in 0.2.0 (implemented)
+
+Done in this round: quiescence in-check fix; repetition + fifty-move draw
+awareness in search (with per-game position memory even when the GUI sends
+only a FEN); fixed-size transposition table with age/depth replacement and
+mate-score normalisation; killer moves + history heuristic; PVS; late move
+reductions; null-move pruning; capped check extensions; tapered evaluation
+using the endgame king table; one-scan evaluation without board cloning for
+mobility; position plan (offensive / defensive / balanced) from material and
+attack pressure; built-in opening book with seeded variety; top-5 MultiPV
+root search with predicted reply lines; tabular learning from reviewed games
+(`data/learning/experience.tsv`).
+
+Still open from this note: static exchange evaluation (SEE), aspiration
+windows, opening lookup from the JSON knowledge library, a pawn-structure
+cache, clock-based time management, and larger-scale strength testing
+(SPRT). Strength notes below are kept as background research.
+
+---
+
 This note is research for the next engine work. It lists what the current
 engine does, the highest-value classical improvements (plain search and
 evaluation, no neural networks, no multi-threading, no large learned

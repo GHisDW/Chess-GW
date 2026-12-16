@@ -85,6 +85,22 @@ function registerIpc() {
     await fs.promises.writeFile(result.filePath, text, 'utf8');
     return { saved: true, path: result.filePath };
   });
+
+  // Save every finished game automatically so it can be reviewed and
+  // learned from later. The games folder lives under the app's user data.
+  ipcMain.handle('pgn:auto', async (_event, args) => {
+    const text = String((args && args.text) || '');
+    const name = path.basename(String((args && args.suggestedName) || 'chessgw-game.pgn'));
+    const dir = path.join(app.getPath('userData'), 'games');
+    try {
+      await fs.promises.mkdir(dir, { recursive: true });
+      const file = path.join(dir, name);
+      await fs.promises.writeFile(file, text, 'utf8');
+      return { saved: true, path: file };
+    } catch (err) {
+      return { saved: false, error: String(err.message || err) };
+    }
+  });
 }
 
 app.whenReady().then(() => {

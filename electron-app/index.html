@@ -251,7 +251,12 @@
         <div class="info-row"><span><span class="player-dot w"></span>White</span><b id="whiteName">You</b></div>
         <div class="info-row"><span><span class="player-dot b"></span>Black</span><b id="blackName">ChessGW</b></div>
         <div class="info-row"><span>Evaluation</span><b id="evalLabel">+0.0</b></div>
-        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.1.0</b></div>
+        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.2.0</b></div>
+        <div class="info-row"><span>Plan</span><b id="planLabel">—</b></div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">Top 5 branches (engine thought)</div>
+        <div class="history" id="branchesList"><span class="history-empty">No search yet.</span></div>
       </div>
       <div class="panel-box">
         <div class="panel-title">Move history</div>
@@ -293,7 +298,7 @@
  * ========================================================================= */
 
 const FILES = ['a','b','c','d','e','f','g','h'];
-const ENGINE_NAME = 'ChessGW 0.1.0';
+const ENGINE_NAME = 'ChessGW 0.2.0';
 const BOT_NAME = 'ChessVox (Stockfish)';
 const BOT_DEPTH = 10;
 
@@ -674,6 +679,10 @@ let engineDepth = 4;
 let botDepth = BOT_DEPTH;
 let moveDelay = 800;
 let lastEval = null;         // { cp, mate, depth } from White's point of view
+let lastBranches = [];       // top candidate move lines from the engine
+let lastPlan = '';           // 'offensive' | 'defensive' | 'balanced'
+let lastBook = '';           // opening book line name, if in book
+let autoSaveFor = '';        // key of the finished game already saved
 let thinking = false;
 let autoActive = false;
 let paused = false;
@@ -856,6 +865,47 @@ function renderControls() {
   $('savePgnBtn').disabled = !hasMoves;
 }
 
+function formatBranchScore(b) {
+  if (b.mateIn !== null && b.mateIn !== undefined) return 'M' + Math.abs(b.mateIn);
+  if (b.scoreCp !== null && b.scoreCp !== undefined) {
+    const pawns = b.scoreCp / 100;
+    return (pawns >= 0 ? '+' : '') + pawns.toFixed(2);
+  }
+  return '—';
+}
+
+function renderBranches() {
+  const el = $('branchesList');
+  if (!el) return;
+  if (!lastBranches || lastBranches.length === 0) {
+    el.innerHTML = '<span class="history-empty">No search yet.</span>';
+    return;
+  }
+  let html = '';
+  for (const b of lastBranches) {
+    const move = (b.pv && b.pv[0]) || '—';
+    const reply = (b.pv && b.pv[1]) || '…';
+    html += '<div class="history-row"><span class="mv-num">#' + b.rank + '</span><span class="mv">' + move + '</span><span class="mv">reply ' + reply + '</span><span class="mv">' + formatBranchScore(b) + '</span></div>';
+  }
+  el.innerHTML = html;
+}
+
+function maybeAutoSave(st) {
+  if (st.status === 'in-progress' || game.history.length === 0) {
+    autoSaveFor = '';
+    return;
+  }
+  const last = game.history[game.history.length - 1];
+  const key = mode + '|' + game.history.length + '|' + (last ? last.san : '');
+  if (key === autoSaveFor) return;
+  autoSaveFor = key;
+  if (!window.chessGW || !window.chessGW.autoSavePgn) return;
+  const d = new Date();
+  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0');
+  const name = 'chessgw-' + mode + '-' + stamp + '.pgn';
+  window.chessGW.autoSavePgn(buildPgn(), name).catch(() => {});
+}
+
 function render() {
   renderBoard();
   renderHistory();
@@ -865,6 +915,9 @@ function render() {
   $('blackName').textContent = playerName('b');
   evalLabel.textContent = formatEval();
   engineLabel.textContent = ENGINE_NAME + ' · depth ' + engineDepth;
+  $('planLabel').textContent = lastPlan ? lastPlan + (lastBook ? ' · ' + lastBook : '') : '—';
+  renderBranches();
+  maybeAutoSave(gameStatus(game));
   renderControls();
 }
 
@@ -958,6 +1011,9 @@ async function maybeComputerMove() {
     if (cp !== null && cp !== undefined) cp = -cp;   // Black to move -> White's point of view
     if (mate !== null && mate !== undefined) mate = -mate;
     lastEval = { cp: cp ?? null, mate: mate ?? null, depth: r.depth };
+    lastBranches = r.branches || [];
+    lastPlan = r.plan || '';
+    lastBook = r.book || '';
     pushMove(mv);
     render();
   } catch (err) {
@@ -1015,6 +1071,9 @@ async function runAutoLoop() {
         if (cp !== null && cp !== undefined && side === 'b') cp = -cp;
         if (mate !== null && mate !== undefined && side === 'b') mate = -mate;
         lastEval = { cp: cp ?? null, mate: mate ?? null, depth: r.depth };
+        lastBranches = r.branches || [];
+        lastPlan = r.plan || '';
+        lastBook = r.book || '';
       }
     } catch (err) {
       if (gen !== autoGen) return;
