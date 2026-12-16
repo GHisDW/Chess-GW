@@ -1,147 +1,158 @@
-# ChessGW — First Prototype
+# ChessGW
 
-An original, offline, formula-driven chess engine and desktop chess
-application, written primarily in Rust.
+An offline, formula-driven chess engine written in Rust, with a desktop app
+(Electron) that opens as one window. No web server, no browser tab.
 
-> **Read this before anything else.** This prototype was authored in a
-> sandboxed environment with **no Rust toolchain and no network access**.
-> The Rust source was written as carefully and completely as I could manage
-> by hand, but **it has not been compiled or executed**, and none of the
-> tests in `tests/` have actually been run. This is disclosed in detail in
-> `docs/ARCHITECTURE.md` Section 1. Please run the build and test commands
-> below yourself before relying on any of this — and expect to find and fix
-> at least a few compile errors or logic bugs, since no compiler has looked
-> at this code yet.
->
-> The one part of this deliverable that **is** fully working right now,
-> with no build step, is the standalone chessboard demo at
-> `ui-prototype/index.html` — open it directly in any browser.
+- **Play** the engine as White.
+- **Watch** the engine play itself live, move by move.
+- **Challenge** ChessVox, a hosted Stockfish bot, and watch ChessGW play it.
+- **Copy or save the PGN** at any time, even mid-game.
 
-## Quick start
+## Requirements
+
+- **Rust** (stable toolchain, `cargo` in PATH) — https://rustup.rs
+- **Node.js 18+ and npm** — https://nodejs.org
+- Internet only for the ChessVox mode. The other two modes work offline.
+
+## Quick start (desktop app)
 
 ```bash
-# 1. Install Rust if you don't already have it: https://rustup.rs
+cd electron-app
+npm install        # installs Electron
+npm run build      # builds target/release/chessgw-engine (Rust, release)
+npm start          # opens the ChessGW window
+```
 
-# 2. Build the engine
-cd ChessGW
+`npm run dev` runs `build` and `start` together.
+
+The app finds the engine at `../target/release/chessgw-engine` (or `.exe` on
+Windows). Set `CHESSGW_ENGINE=/path/to/chessgw-engine` to use another build.
+If the engine is missing, the launch screen shows "not built — run npm run build".
+
+### Modes
+
+| Mode | White | Black | Notes |
+|---|---|---|---|
+| You vs ChessGW | You | ChessGW | Click a piece, then a highlighted square. Undo removes your last move and the engine's reply. |
+| Engine vs Engine | ChessGW | ChessGW | Self-play. Pause/Resume and a move delay slider let you follow the game live. |
+| ChessGW vs ChessVox | ChessGW | ChessVox (Stockfish) | Needs internet. Uses the public ChessVox API (https://chessvox.com/developers), no API key. |
+
+- **Search depth** (1–6 ply) applies to ChessGW in every mode. ChessVox is
+  queried at depth 10. Higher depth = stronger but slower.
+- **ChessVox pacing:** the public API has a rate limit, so bot requests are
+  spaced about 3 seconds apart. On HTTP 429 the app waits and retries a few
+  times before showing an error.
+- **PGN:** the PGN panel updates after every move. Result is `*` while a game
+  is in progress. "Copy PGN" puts it on the clipboard; "Save .pgn" opens a
+  save dialog.
+- Game-end detection: checkmate, stalemate, fifty-move rule, threefold
+  repetition and insufficient material.
+
+## Engine (command line)
+
+The engine binary speaks UCI over stdin/stdout, so any UCI-compatible chess
+GUI can also drive it.
+
+```bash
 cargo build --release
 
-# 3. Run the automated test suite (move generation, perft, search, eval, knowledge libraries)
-cargo test
+# UCI session
+printf 'uci\nisready\nposition startpos moves e2e4 e7e5\ngo depth 4\nquit\n' \
+  | ./target/release/chessgw-engine
 
-# 4. Run the expensive perft tests too (several million nodes; slower)
-cargo test --release -- --ignored
+# Move-generation check (expected: perft(4) = 197281)
+./target/release/chessgw-engine perft 4
 
-# 5. Sanity-check move generation directly against a known node count
-cargo run --release -- perft 4
-# Expected output: perft(4) = 197281 nodes in ...
-
-# 6. Check what the engine detects on your machine
-cargo run --release -- hardware
-
-# 7. Run the engine itself (speaks UCI over stdin/stdout — type these lines in):
-cargo run --release
-uci
-isready
-position startpos moves e2e4 e7e5
-go depth 5
-quit
+# Hardware summary, and the training entry point
+./target/release/chessgw-engine hardware
+./target/release/chessgw-engine train 10 2
 ```
+
+Tests:
 
 ```bash
-# The playable chessboard demo needs no Rust at all — just open it:
-open ui-prototype/index.html        # macOS
-xdg-open ui-prototype/index.html    # Linux
-# or just double-click the file / drag it into a browser window.
-
-# To play with the real Rust engine via the web UI:
-python gui-server.py
-# Then open http://localhost:8081 in your browser
+cargo test --release
+# The two #[ignore] perft tests are slower; run them with:
+cargo test --release -- --ignored
 ```
-
-If any `cargo` command above fails, that is expected per the warning
-above — please open an issue (or just fix it) rather than assuming the
-problem is on your end.
-
-## What's actually implemented
-
-| Area | Status |
-|---|---|
-| Legal move generation (all piece types, castling, en passant, promotion) | Implemented in `src/chess/movegen.rs`. Validated by perft tests in `tests/perft_tests.rs` — **once you run them**. |
-| Check / checkmate / stalemate detection | Implemented, covered by `tests/movegen_tests.rs`. |
-| FEN parsing/serialization | Implemented, round-trip tested. |
-| Zobrist hashing | Implemented (`src/chess/board.rs`). |
-| Search: negamax + alpha-beta, iterative deepening, quiescence, MVV-LVA move ordering, transposition table | Implemented in `src/search/mod.rs`. |
-| Null-move pruning, late-move reductions, aspiration windows | **NOT IMPLEMENTED** — explicitly out of scope for prototype 1 per the spec. |
-| Evaluation: material, piece-square tables, mobility, king safety (pawn shield only), bishop pair, doubled/isolated/passed pawns | Implemented in `src/evaluation/mod.rs`. |
-| Endgame-specific king PST (e.g. centralize king in endgames) | **NOT IMPLEMENTED** — one king PST is used for the whole game. |
-| UCI protocol: `uci`, `isready`, `ucinewgame`, `position`, `go depth`/`go movetime`, `stop`, `quit` | Implemented in `src/interface/uci.rs`. |
-| UCI clock-based time management (`wtime`/`btime`/increments), `setoption`, `go infinite`, pondering | **NOT IMPLEMENTED**. |
-| Knowledge libraries (openings/tactics/endgames): schema, loader, validation | Implemented in `src/knowledge/`, with a hand-rolled JSON parser (see "Why no dependencies" below). Sample data only — not comprehensive. |
-| Match memory budget → transposition table sizing, and cleanup on match end | Implemented in `src/memory/mod.rs` (`Drop` clears the table). Sizing is entry-count based, not exact-byte based — see `docs/ARCHITECTURE.md` Section 5. |
-| RAM detection | Implemented for **Linux only**, via `/proc/meminfo` (`src/hardware/mod.rs`). Windows/macOS: **NOT IMPLEMENTED**. |
-| GPU/VRAM detection | **NOT IMPLEMENTED** on every platform. GPU remains fully optional everywhere, as required. |
-| Native desktop GUI (chessboard, move history, eval bar, etc.) in Rust | **NOT IMPLEMENTED.** No GUI crate could be fetched/tested in this environment — see `docs/ARCHITECTURE.md` Section 6. |
-| Standalone chessboard UI demonstrating the intended look/interaction | Implemented as a separate static HTML/JS page, `ui-prototype/index.html` — works today, in any browser, no build step. Connected to the Rust engine via `gui-server.py` (Flask bridge). |
-| Original chess piece artwork | 12 original, hand-authored geometric SVGs in `assets/pieces/` (not a reused third-party set — no licensing concerns). Not currently used by the HTML demo — see next row. |
-| Piece rendering in `ui-prototype/index.html` | Uses the standard Unicode chess figurine glyphs (♔♕♖♗♘♙ / ♚♛♜♝♞♟) instead of the SVG files. This was a deliberate fix: an `<img src="../assets/pieces/...">` reference depends on the HTML file staying at a fixed location relative to `assets/`, and silently renders nothing if the page is opened from a different location or preview context. Unicode glyphs are plain text rendered by the browser's own font, so there is nothing to fail to load. |
 
 ## Project layout
 
 ```
-ChessGW/
-  Cargo.toml              # zero external dependencies, by design (see below)
-  README.md                # this file
-  LICENSE
+Chess-GW/
+  Cargo.toml                 # engine crate, zero external dependencies
   src/
-    main.rs                # CLI entry: UCI loop / perft / hardware summary
-    lib.rs                 # library root (so tests/ can use engine internals directly)
-    chess/                  # board, move types, move generation, perft
-    evaluation/              # handcrafted scoring
-    search/                  # negamax/alpha-beta/quiescence/TT
-    memory/                   # match memory budget + cleanup
-    hardware/                  # RAM/GPU detection
-    knowledge/                   # JSON parser + opening/tactic/endgame loaders
-    interface/                    # UCI protocol loop
-  assets/
-    pieces/                 # 12 original SVG chess pieces (w/b × P N B R Q K)
-  data/
-    openings/, tactics/, endgames/   # sample JSON knowledge libraries
-  tests/                    # perft, move-generation, search, evaluation, knowledge tests
+    main.rs                  # chessgw-engine CLI: UCI loop, perft, hardware, train
+    lib.rs
+    chess/                   # board, move types, move generation, perft
+    evaluation/              # handcrafted evaluation (material, PST, pawns, ...)
+    search/                  # negamax + alpha-beta, iterative deepening, quiescence, TT
+    memory/                  # match memory budget + cleanup
+    hardware/                # RAM detection (Linux)
+    knowledge/               # JSON parser + opening/tactic/endgame loaders
+    interface/               # UCI protocol loop
+  electron-app/
+    main.js                  # Electron main: window, IPC, engine + ChessVox bridge
+    engine.js                # spawns chessgw-engine, queues UCI requests
+    chessvox.js              # ChessVox API client (retries, rate-limit pacing)
+    preload.js               # small API exposed to the UI (no Node in renderer)
+    index.html               # single-file UI: board, rules, SAN/PGN, modes
+    scripts/ui-smoke.js      # dev helper: drives all modes and takes screenshots
+    package.json
+  assets/pieces/             # 12 original SVG chess pieces (unused by the UI)
+  data/                      # sample opening / tactic / endgame libraries
+  tests/                     # perft, movegen, search, evaluation, knowledge
+  training/                  # Python self-play and vs-Stockfish training subsystem
+  .github/workflows/         # training workflows (self-play, vs Stockfish)
   docs/
-    ARCHITECTURE.md          # design reasoning, and the honest gaps (read this)
-    KNOWLEDGE_SCHEMA.md       # JSON schema for the data/ libraries
-  ui-prototype/
-    index.html                # standalone, fully working chessboard demo
+    ARCHITECTURE.md          # design notes and history
+    KNOWLEDGE_SCHEMA.md      # schema for data/ libraries
+    ENGINE_STRENGTHENING.md  # research: making the engine stronger without NN/heavy CPU
 ```
 
-## Why Cargo.toml has zero dependencies
+## What is implemented
 
-Two reasons, not one: the project spec calls for a fully offline engine
-with no mandatory external services, **and** the environment this was
-built in had no network access to fetch any crate anyway. Both are
-explained, along with what this costs (a hand-rolled JSON parser instead
-of `serde_json`, no native GUI crate), in `docs/ARCHITECTURE.md` Section 4.
+| Area | Status |
+|---|---|
+| Legal move generation (castling, en passant, promotion), check/mate/stalemate | Implemented; perft(4) = 197281 verified; tests pass |
+| FEN parsing/serialization, Zobrist hashing | Implemented |
+| Search: negamax + alpha-beta, iterative deepening, quiescence, MVV-LVA ordering, transposition table | Implemented |
+| Evaluation: material, piece-square tables, pawn structure, mobility, king shield, bishop pair | Implemented |
+| Null-move pruning, late move reductions, aspiration windows, killers/history | Not implemented — see `docs/ENGINE_STRENGTHENING.md` |
+| UCI: `uci`, `isready`, `ucinewgame`, `position`, `go depth`/`go movetime`, `stop`, `quit` | Implemented |
+| UCI clock-based time management, `setoption`, pondering | Not implemented |
+| Desktop app: modes, live board, pause/resume, move delay, PGN copy/save, threefold/fifty-move/insufficient-material draws | Implemented |
+| ChessVox opponent | Implemented (HTTPS from Electron main process) |
+| Training subsystem (Python): self-play and vs-Stockfish matches, PGN storage, GitHub workflows | Implemented |
+| RAM detection | Linux only (`/proc/meminfo`); Windows/macOS not implemented |
+| GPU/VRAM detection | Not implemented (GPU is optional everywhere) |
 
-## Known limitations (read before reporting these as bugs)
+## Known limitations
 
-- The Rust engine was written without compilation/testing. Run `cargo build` and `cargo test` to verify.
-- The HTML UI connects to the Rust engine via `gui-server.py` - both must be running to play against the engine.
-- RAM detection only works on Linux; GPU detection is a stub everywhere.
-- The transposition table is a `HashMap` sized by entry count, not a
-  fixed-size array sized by exact bytes.
-- No opening book / tactics data is actually consulted by the search yet —
-  the knowledge libraries are loaded and validated, but nothing in
-  `src/search/` queries them. Wiring that up is future work.
-- The HTML demo renders pieces as standard Unicode chess glyphs (text),
-  not images — simple, universally supported, and immune to broken file
-  paths, but plainer than a polished illustrated set. The original SVG
-  artwork in `assets/pieces/` still exists for a future native UI (see
-  `docs/ARCHITECTURE.md`) but is unused by the current HTML page.
-- Time control support in `go` is depth/movetime only; clock-based
-  (`wtime`/`btime`) management is not implemented.
+- **Engine strength is modest.** The search has no null-move pruning, late
+  move reductions, PVS, aspiration windows or killer/history heuristics yet.
+  Concrete, low-CPU improvements are listed in `docs/ENGINE_STRENGTHENING.md`.
+- **ChessVox needs internet** and is rate-limited. Bot moves are paced about
+  3 seconds apart; heavy use can still get HTTP 429 responses (the app retries,
+  then reports the error).
+- **The UI's chess rules are a second implementation** (JavaScript) that
+  mirrors the Rust move generator. Both are tested separately, but they are
+  not shared code.
+- **Knowledge libraries are loaded but not used by search.**
+- **RAM detection only works on Linux**; GPU detection is a stub.
+- **Packaging:** there is no installer/executable build config; the app runs
+  from source with `npm install`, `npm run build`, `npm start`.
+- On Windows, `npm run build` needs Rust installed and working in the same
+  terminal. macOS and Linux behave the same way.
+
+## Training subsystem (optional)
+
+`training/` is a separate Python package for continuous training matches
+(self-play and vs hosted Stockfish). The GitHub workflows
+`.github/workflows/train-self-play.yml` and `train-vs-stockfish.yml` run it
+and commit PGN/history artifacts back to the repository.
 
 ## License
 
 MIT — see `LICENSE`. The original SVG piece artwork in `assets/pieces/` is
-original work released under the same license.
+released under the same license.

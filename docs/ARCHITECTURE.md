@@ -78,42 +78,28 @@ per-entry overhead than a packed array slot. Replacing this with a real
 fixed-size table is flagged as a near-term follow-up in
 `src/search/mod.rs`.
 
-## 6. UI/engine integration — the biggest open gap
+## 6. UI/engine integration
 
-The project spec asks for a single desktop application: a Rust engine
-behind a polished native chessboard GUI, communicating over UCI. This
-prototype instead ships **two separate things**:
+Earlier prototypes used a localhost HTTP server (`gui-server.py` or a Rust
+`tiny_http` binary) that opened the UI in a browser. That approach was
+replaced by a single desktop app in `electron-app/`:
 
-1. A UCI-speaking Rust binary (`chessgw-engine`) with the real search/
-   evaluation/move-generation logic.
-2. A **standalone HTML/CSS/JS chessboard** (`ui-prototype/index.html`) that
-   implements the full chess rules itself in JavaScript and plays against a
-   tiny in-browser placeholder search — it does **not** talk to the Rust
-   binary at all.
+1. A UCI-speaking Rust binary (`chessgw-engine`) with the real search,
+   evaluation and move-generation logic.
+2. An **Electron desktop app** (`electron-app/main.js`, `index.html`) that
+   owns the window, spawns `chessgw-engine` as a child process, and speaks
+   UCI to it over stdin/stdout through the main process. The renderer is
+   sandboxed and reaches the engine and ChessVox only through a small
+   preload API (`preload.js`).
 
-This split exists because there is no process bridge between a static HTML
-file and a native stdio-based UCI engine without *something* to own that
-connection — a native window (the originally intended architecture, if a
-GUI crate could be fetched and tested), or a small local WebSocket/HTTP
-bridge process. Building the real native window was not attempted blind
-without the ability to compile or see it render; instead, the two halves
-were each built to be independently real and honest about the gap between
-them:
+The UI implements the full chess rules in JavaScript (for board rendering,
+legal human clicks, SAN and PGN) and mirrors the Rust engine's rules.
+Modes: You vs ChessGW, Engine vs Engine self-play, and ChessGW vs ChessVox
+(a hosted Stockfish bot reached over HTTPS from the main process).
 
-- The Rust side is a genuine, UCI-compliant engine any existing UCI GUI
-  (e.g. a desktop chess GUI you may already have, such as a generic UCI
-  frontend) can drive today, once built.
-- The HTML side is a genuinely working, fully-featured chessboard — proper
-  rules, check/checkmate detection, castling, en passant, promotion — that
-  demonstrates the intended look and interaction model right now, in any
-  browser, with no build step at all.
-
-**Recommended next step:** once Rust tooling is available, build a small
-native shell (egui/eframe is the leading candidate — see Section 4) that
-spawns `chessgw-engine` as a child process, pipes UCI commands to its
-stdin, parses `bestmove`/`info` lines from its stdout, and renders the same
-visual design as `ui-prototype/index.html` (the HTML file is a reasonable
-design reference for that native window's layout and palette).
+There is no web server and no browser tab. A native Rust GUI (egui/eframe)
+remains an alternative future option; it is not needed for the app to be a
+single desktop program.
 
 ## 7. Hardware detection scope
 
