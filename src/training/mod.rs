@@ -51,37 +51,37 @@ fn perturb(params: &EvalParams, rng: &mut Rng) -> EvalParams {
         v + (v * delta / 100)
     };
 
-    p.pawn_value = nudge(p.pawn_value, rng);
-    p.knight_value = nudge(p.knight_value, rng);
-    p.bishop_value = nudge(p.bishop_value, rng);
-    p.rook_value = nudge(p.rook_value, rng);
-    p.queen_value = nudge(p.queen_value, rng);
-    p.passed_pawn_base = nudge(p.passed_pawn_base, rng);
-    p.passed_pawn_per_rank = nudge(p.passed_pawn_per_rank, rng);
-    p.mobility_weight = nudge(p.mobility_weight, rng);
+    for value in p.mg_value.iter_mut() {
+        *value = nudge(*value, rng);
+    }
+    for value in p.eg_value.iter_mut() {
+        *value = nudge(*value, rng);
+    }
+    p.bishop_pair_mg = nudge(p.bishop_pair_mg, rng);
+    p.bishop_pair_eg = nudge(p.bishop_pair_eg, rng);
+    p.doubled_mg = nudge(p.doubled_mg, rng);
+    p.doubled_eg = nudge(p.doubled_eg, rng);
+    p.isolated_mg = nudge(p.isolated_mg, rng);
+    p.isolated_eg = nudge(p.isolated_eg, rng);
+    p.rook_open_mg = nudge(p.rook_open_mg, rng);
+    p.rook_open_eg = nudge(p.rook_open_eg, rng);
+    p.rook_semi_mg = nudge(p.rook_semi_mg, rng);
+    p.rook_semi_eg = nudge(p.rook_semi_eg, rng);
+    p.mobility_mg = nudge(p.mobility_mg, rng);
+    p.mobility_eg = nudge(p.mobility_eg, rng);
     p.king_shield_per_pawn = nudge(p.king_shield_per_pawn, rng);
-    p.bishop_pair_bonus = nudge(p.bishop_pair_bonus, rng);
+    p.attack_weight = nudge(p.attack_weight, rng);
+    p.tempo = nudge(p.tempo, rng);
 
-    for entry in p.pawn_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
+    for table in p.mg_pst.iter_mut() {
+        for entry in table.iter_mut() {
+            *entry += rng.range(-3, 4);
+        }
     }
-    for entry in p.knight_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
-    }
-    for entry in p.bishop_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
-    }
-    for entry in p.rook_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
-    }
-    for entry in p.queen_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
-    }
-    for entry in p.king_middlegame_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
-    }
-    for entry in p.king_endgame_pst.iter_mut() {
-        *entry += rng.range(-3, 4);
+    for table in p.eg_pst.iter_mut() {
+        for entry in table.iter_mut() {
+            *entry += rng.range(-3, 4);
+        }
     }
 
     p
@@ -246,9 +246,9 @@ mod tests {
         let base = EvalParams::default();
         let mut rng = Rng::new(42);
         let perturbed = perturb(&base, &mut rng);
-        let changed = base.pawn_value != perturbed.pawn_value
-            || base.knight_value != perturbed.knight_value
-            || base.passed_pawn_base != perturbed.passed_pawn_base;
+        let changed = base.mg_value != perturbed.mg_value
+            || base.eg_value != perturbed.eg_value
+            || base.bishop_pair_mg != perturbed.bishop_pair_mg;
         assert!(changed, "perturbation should change at least one weight");
     }
 

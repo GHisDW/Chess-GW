@@ -49,7 +49,7 @@ If the engine is missing, the launch screen shows "not built — run npm run bui
 | Engine vs Engine | ChessGW | ChessGW | Self-play. Pause/Resume and a move delay slider let you follow the game live. |
 | ChessGW vs ChessVox | ChessGW | ChessVox (Stockfish) | Needs internet. Uses the public ChessVox API (https://chessvox.com/developers), no API key. |
 
-- **Search depth** (1–6 ply) applies to ChessGW in every mode. ChessVox is
+- **Search depth** (1–8 ply, default 6) applies to ChessGW in every mode. ChessVox is
   queried at depth 10. Higher depth = stronger but slower.
 - **ChessVox pacing:** the public API has a rate limit, so bot requests are
   spaced about 3 seconds apart. On HTTP 429 the app waits and retries a few
@@ -128,11 +128,12 @@ Chess-GW/
 |---|---|
 | Legal move generation (castling, en passant, promotion), check/mate/stalemate | Implemented; perft(4) = 197281 verified; tests pass |
 | FEN parsing/serialization, Zobrist hashing | Implemented |
-| Search: negamax + alpha-beta, iterative deepening, quiescence (in-check fixed), PVS, late move reductions, null-move pruning, check extensions, killers/history, fixed-size TT, repetition/fifty-move awareness, top-5 MultiPV branches | Implemented |
-| Evaluation: tapered midgame/endgame, material, PST, pawn structure, mobility, king shield, bishop pair, attack pressure + position plan (offensive/defensive/balanced) | Implemented |
+| Search: negamax + alpha-beta, iterative deepening, quiescence (in-check fixed, SEE + delta pruning), PVS, late move reductions, null-move pruning, check extensions, killers/history, fixed-size hash-verified TT, repetition/fifty-move awareness, TT-based PV, top-5 MultiPV branches | Implemented |
+| Evaluation: tapered midgame/endgame, material + piece-square tables (PeSTO base), pawn structure, rook open files, bishop pair, tempo; position plan (offensive/defensive/balanced) still reported (score weights 0) | Implemented |
 | Opening book with variety (built-in 40 lines, 166 positions) | Implemented |
 | Learning from reviewed games (`data/learning/experience.tsv`) | Implemented |
-| Aspiration windows, static exchange evaluation (SEE), pawn structure cache | Not implemented — see `docs/ENGINE_STRENGTHENING.md` |
+| Static exchange evaluation (SEE) | Implemented (capture ordering + quiescence pruning) |
+| Aspiration windows, pawn structure cache, clock-based time management | Not implemented — see `docs/ENGINE_STRENGTHENING.md` |
 | UCI: `uci`, `isready`, `setoption` (OwnBook, MultiPV, BookVariety, Learning), `ucinewgame`, `position`, `go depth`/`go movetime`, `stop`, `quit` | Implemented |
 | UCI clock-based time management, pondering | Not implemented |
 | Desktop app: modes, live board, pause/resume, move delay, PGN copy/save + auto-save, top-5 branches panel, plan label, threefold/fifty-move/insufficient-material draws | Implemented |
@@ -144,11 +145,12 @@ Chess-GW/
 
 ## Known limitations
 
-- **Engine strength is modest but higher than 0.1.0.** It now uses PVS,
-  late move reductions, null-move pruning, check extensions, killer/history
-  ordering, tapered evaluation and a top-5 branch search, all single-threaded
-  with no neural network. Aspiration windows, SEE and clock-based time
-  management are still missing; see `docs/ENGINE_STRENGTHENING.md`.
+- **Engine strength is modest but clearly higher than 0.2.0.** In 72
+  head-to-head games at fixed depth (4 and 5 ply, book off, learning off) the
+  0.3.0 engine scored 70.1% against the 0.2.0 engine, about +150 Elo
+  (`matches/h2h/`). It is still far below hosted Stockfish (ChessVox). It is
+  single-threaded with no neural network. Aspiration windows and clock-based
+  time management are still missing; see `docs/ENGINE_STRENGTHENING.md`.
 - **ChessVox needs internet** and is rate-limited. Bot moves are paced about
   3 seconds apart; heavy use can still get HTTP 429 responses (the app retries,
   then reports the error).
@@ -163,6 +165,17 @@ Chess-GW/
   from source with `npm install`, `npm run build`, `npm start`.
 - On Windows, `npm run build` needs Rust installed and working in the same
   terminal. macOS and Linux behave the same way.
+
+### Strength test (head-to-head)
+
+```bash
+# from the workspace root; A and B are two engine binaries
+python3 matches/head2head.py --a /path/to/old-engine --b Chess-GW/target/release/chessgw-engine \
+  --openings 24 --depth 4 --workers 2 --out matches/h2h/my-test --label mytest
+```
+
+Each opening is played twice with colours swapped; OwnBook and Learning are
+off. The script prints wins/draws/losses and the Elo difference for A.
 
 ## Training subsystem (optional)
 

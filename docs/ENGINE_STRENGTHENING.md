@@ -1,5 +1,52 @@
 # Making ChessGW stronger without neural networks or heavy CPU use
 
+## Status in 0.3.0 (implemented)
+
+Strength jump measured against the 0.2.0 engine: 72 head-to-head games at
+fixed depth (48 at depth 4, 24 at depth 5; book off, learning off, colours
+swapped per opening) gave 50 wins, 21 losses, 1 draw = 70.1% = about +150
+Elo (note: the depth-4 and depth-5 tests were both won clearly, +146 and +154
+Elo). Details and ablations are in `matches/analysis-round3/REPORT_ROUND3.md`.
+
+What changed:
+
+- Evaluation rewritten on a tapered middlegame/endgame model: public PeSTO
+  piece values and piece-square tables (Ronald Friederich), plus doubled /
+  isolated / passed pawns, rooks on open and semi-open files, bishop pair and
+  a 15 cp tempo for the side to move. The old mobility and king-shield /
+  attack-pressure score terms are turned off (weights 0): head-to-head tests
+  showed the plain tapered evaluation is stronger without them. The plan
+  (offensive / defensive / balanced) is still computed and reported.
+- Search fixes found by measurement: full-key check in the transposition
+  table (no wrong scores from collisions), static exchange evaluation (SEE)
+  for capture ordering and quiescence pruning (kings are never exchange
+  attackers), pseudo-legal move generation with a legality check inside the
+  move loop, repetition refusal at the root (a repeated move is scored -30,
+  so a draw is only taken when every other move is worse).
+- Aggressive pruning removed after it lost games: reverse futility pruning
+  and futility pruning were worth about -80 Elo in tests and were deleted.
+  Null-move reduction is R = 2 + depth/6; LMR reduces quiet non-check moves
+  by 1 (more at high depth).
+- Branch lines (MultiPV PVs) are read back from the transposition table, so
+  reported lines are always legal move sequences; stale PV entries that made
+  lines unreadable are gone.
+- Opening book variety now works even when MultiPV is 1 (the root evaluates
+  the top book moves before picking a near-equal one).
+- Desktop app default depth raised from 4 to 6 ply, slider now 1-8.
+
+Measured ablations (48 games each at depth 4 unless noted):
+
+| Change | Result for the newer engine |
+|---|---|
+| Fix pruning + SEE king bug (v4 vs v1) | +255 Elo (37-7-4) |
+| Remove reverse futility pruning (v5 vs v4) | +81 Elo (26-15-7) |
+| Remove futility pruning (v6 vs v5) | equal (20-20-8) |
+| With vs without mobility term | mobility ON +44 Elo (noise; left off for speed) |
+| Turn off king shield/attack score terms (v8 vs v7b) | +104 Elo (26-12-10) |
+| Keep pawn/rook/bishop-pair/tempo extras vs pure tables (v8 vs v9) | +29 Elo |
+| Final 0.3.0 vs 0.2.0, depth 4 (48 games) | +146 Elo (33-14-1) |
+| Final 0.3.0 vs 0.2.0, depth 5 (24 games) | +154 Elo (17-7-0) |
+
 ## Status in 0.2.0 (implemented)
 
 Done in this round: quiescence in-check fix; repetition + fifty-move draw

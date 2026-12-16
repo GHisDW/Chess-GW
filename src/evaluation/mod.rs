@@ -4,23 +4,27 @@
 //! learned hidden layers. The weights can be tuned with the existing
 //! self-play trainer.
 //!
-//! Additions over the first prototype:
-//! - Tapered middlegame/endgame score (phase from non-pawn material), which
-//!   activates the existing endgame king table and makes passed pawns worth
-//!   more in the endgame.
-//! - Position-aware plan ("offensive", "defensive" or "balanced") for each
-//!   side, based on material balance and attack pressure on the enemy king.
-//!   A side that is ahead or attacking scores attack pressure higher and
-//!   king safety lower; a side that is behind or under attack scores king
-//!   safety higher and attack pressure lower.
-//! - One scan of the board per evaluation; mobility no longer clones the
-//!   board and the parameter lock is taken once per call.
+//! Base model: tapered middlegame/endgame piece values and piece-square
+//! tables (the public PeSTO tables by Ronald Friederich, tuned for this
+//! classic tapered-eval scheme). They give a much more accurate positional
+//! score than the first prototype's flat tables, at almost no CPU cost.
+//!
+//! On top of that base, the evaluation adds:
+//! - Pawn structure: doubled, isolated and passed pawns (tapered).
+//! - Rooks on open and semi-open files, and the bishop pair.
+//! - A small tempo bonus for the side to move in `evaluate()` (not in the
+//!   public white-perspective score), which removes a search-parity bias.
+//!
+//! The position-aware plan ("offensive", "defensive" or "balanced") is
+//! still computed for the UI and for the UCI info lines, but its score
+//! weights (king shield, attack pressure, mobility) default to zero:
+//! head-to-head tests showed the plain tapered evaluation is stronger
+//! without those extra terms.
 //!
 //! Scores are centipawns from White's point of view; `evaluate()` flips the
 //! sign for the side to move as negamax expects.
 
 use crate::chess::board::Board;
-use crate::chess::movegen::generate_pseudo_legal_moves_for;
 use crate::chess::types::*;
 use std::sync::{OnceLock, RwLock};
 
@@ -56,112 +60,190 @@ impl Plan {
     }
 }
 
+/// All tunable numbers of the evaluation. Arrays of 64 are piece-square
+/// tables in the standard layout: first row = rank 8, last row = rank 1
+/// (see `pst_index` for the White/Black mirroring).
 #[derive(Clone, Debug)]
 pub struct EvalParams {
-    pub pawn_value: i32,
-    pub knight_value: i32,
-    pub bishop_value: i32,
-    pub rook_value: i32,
-    pub queen_value: i32,
-    pub king_value: i32,
-    pub pawn_pst: [i32; 64],
-    pub knight_pst: [i32; 64],
-    pub bishop_pst: [i32; 64],
-    pub rook_pst: [i32; 64],
-    pub queen_pst: [i32; 64],
-    pub king_middlegame_pst: [i32; 64],
-    pub king_endgame_pst: [i32; 64],
-    pub passed_pawn_base: i32,
-    pub passed_pawn_per_rank: i32,
-    pub mobility_weight: i32,
+    pub mg_value: [i32; 6],
+    pub eg_value: [i32; 6],
+    pub mg_pst: [[i32; 64]; 6],
+    pub eg_pst: [[i32; 64]; 6],
+    pub bishop_pair_mg: i32,
+    pub bishop_pair_eg: i32,
+    pub doubled_mg: i32,
+    pub doubled_eg: i32,
+    pub isolated_mg: i32,
+    pub isolated_eg: i32,
+    pub passed_mg: [i32; 8],
+    pub passed_eg: [i32; 8],
+    pub rook_open_mg: i32,
+    pub rook_open_eg: i32,
+    pub rook_semi_mg: i32,
+    pub rook_semi_eg: i32,
+    pub mobility_mg: i32,
+    pub mobility_eg: i32,
     pub king_shield_per_pawn: i32,
-    pub bishop_pair_bonus: i32,
+    pub attack_weight: i32,
+    pub tempo: i32,
 }
+
+pub const MG_PAWN: [i32; 64] = [
+      0,   0,   0,   0,   0,   0,   0,   0,
+     98, 134,  61,  95,  68, 126,  34, -11,
+     -6,   7,  26,  31,  65,  56,  25, -20,
+    -14,  13,   6,  21,  23,  12,  17, -23,
+    -27,  -2,  -5,  12,  17,   6,  10, -25,
+    -26,  -4,  -4, -10,   3,   3,  33, -12,
+    -35,  -1, -20, -23, -15,  24,  38, -22,
+      0,   0,   0,   0,   0,   0,   0,   0,
+];
+
+pub const EG_PAWN: [i32; 64] = [
+      0,   0,   0,   0,   0,   0,   0,   0,
+    178, 173, 158, 134, 147, 132, 165, 187,
+     94, 100,  85,  67,  56,  53,  82,  84,
+     32,  24,  13,   5,  -2,   4,  17,  17,
+     13,   9,  -3,  -7,  -7,  -8,   3,  -1,
+      4,   7,  -6,   1,   0,  -5,  -1,  -8,
+     13,   8,   8,  10,  13,   0,   2,  -7,
+      0,   0,   0,   0,   0,   0,   0,   0,
+];
+
+pub const MG_KNIGHT: [i32; 64] = [
+    -167, -89, -34, -49,  61, -97, -15, -107,
+     -73, -41,  72,  36,  23,  62,   7,  -17,
+     -47,  60,  37,  65,  84, 129,  73,   44,
+      -9,  17,  19,  53,  37,  69,  18,   22,
+     -13,   4,  16,  13,  28,  19,  21,   -8,
+     -23,  -9,  12,  10,  19,  17,  25,  -16,
+     -29, -53, -12,  -3,  -1,  18, -14,  -19,
+    -105, -21, -58, -33, -17, -28, -19,  -23,
+];
+
+pub const EG_KNIGHT: [i32; 64] = [
+     -58, -38, -13, -28, -31, -27, -63, -99,
+     -25,  -8, -25,  -2,  -9, -25, -24, -52,
+     -24, -20,  10,   9,  -1,  -9, -19, -41,
+     -17,   3,  22,  22,  22,  11,   8, -18,
+     -18,  -6,  16,  25,  16,  17,   4, -18,
+     -23,  -3,  -1,  15,  10,  -3, -20, -22,
+     -42, -20, -10,  -5,  -2, -20, -23, -44,
+     -29, -51, -23, -15, -22, -18, -50, -64,
+];
+
+pub const MG_BISHOP: [i32; 64] = [
+     -29,   4, -82, -37, -25, -42,   7,  -8,
+     -26,  16, -18, -13,  30,  59,  18, -47,
+     -16,  37,  43,  40,  35,  50,  37,  -2,
+      -4,   5,  19,  50,  37,  37,   7,  -2,
+      -6,  13,  13,  26,  34,  12,  10,   4,
+       0,  15,  15,  15,  14,  27,  18,  10,
+       4,  15,  16,   0,   7,  21,  33,   1,
+     -33,  -3, -14, -21, -13, -12, -39, -21,
+];
+
+pub const EG_BISHOP: [i32; 64] = [
+     -14, -21, -11,  -8,  -7,  -9, -17, -24,
+      -8,  -4,   7, -12,  -3, -13,  -4, -14,
+       2,  -8,   0,  -1,  -2,   6,   0,   4,
+      -3,   9,  12,   9,  14,  10,   3,   2,
+      -6,   3,  13,  19,   7,  10,  -3,  -9,
+     -12,  -3,   8,  10,  13,   3,  -7, -15,
+     -14, -18,  -7,  -1,   4,  -9, -15, -27,
+     -23,  -9, -23,  -5,  -9, -16,  -5, -17,
+];
+
+pub const MG_ROOK: [i32; 64] = [
+      32,  42,  32,  51,  63,   9,  31,  43,
+      27,  32,  58,  62,  80,  67,  26,  44,
+      -5,  19,  26,  36,  17,  45,  61,  16,
+     -24, -11,   7,  26,  24,  35,  -8, -20,
+     -36, -26, -12,  -1,   9,  -7,   6, -23,
+     -45, -25, -16, -17,   3,   0,  -5, -33,
+     -44, -16, -20,  -9,  -1,  11,  -6, -71,
+     -19, -13,   1,  17,  16,   7, -37, -26,
+];
+
+pub const EG_ROOK: [i32; 64] = [
+      13,  10,  18,  15,  12,  12,   8,   5,
+      11,  13,  13,  11,  -3,   3,   8,   3,
+       7,   7,   7,   5,   4,  -3,  -5,  -3,
+       4,   3,  13,   1,   2,   1,  -1,   2,
+       3,   5,   8,   4,  -5,  -6,  -8, -11,
+      -4,   0,  -5,  -1,  -7, -12,  -8, -16,
+      -6,  -6,   0,   2,  -9,  -9, -11,  -3,
+      -9,   2,   3,  -1,  -5, -13,   4, -20,
+];
+
+pub const MG_QUEEN: [i32; 64] = [
+     -28,   0,  29,  12,  59,  44,  43,  45,
+     -24, -39,  -5,   1, -16,  57,  28,  54,
+     -13, -17,   7,   8,  29,  56,  47,  57,
+     -27, -27, -16, -16,  -1,  17,  -2,   1,
+      -9, -26,  -9, -10,  -2,  -4,   3,  -3,
+     -14,   2, -11,  -2,  -5,   2,  14,   5,
+     -35,  -8,  11,   2,   8,  15,  -3,   1,
+      -1, -18,  -9,  10, -15, -25, -31, -50,
+];
+
+pub const EG_QUEEN: [i32; 64] = [
+      -9,  22,  22,  27,  27,  19,  10,  20,
+     -17,  20,  32,  41,  58,  25,  30,   0,
+     -20,   6,   9,  49,  47,  35,  19,   9,
+       3,  22,  24,  45,  57,  40,  57,  36,
+     -18,  28,  19,  47,  31,  34,  39,  23,
+     -16, -27,  15,   6,   9,  17,  10,   5,
+     -22, -23, -30, -16, -16, -23, -36, -32,
+     -33, -28, -22, -43,  -5, -32, -20, -41,
+];
+
+pub const MG_KING: [i32; 64] = [
+     -65,  23,  16, -15, -56, -34,   2,  13,
+      29,  -1, -20,  -7,  -8,  -4, -38, -29,
+      -9,  24,   2, -16, -20,   6,  22, -22,
+     -17, -20, -12, -27, -30, -25, -14, -36,
+     -49,  -1, -27, -39, -46, -44, -33, -51,
+     -14, -14, -22, -46, -44, -30, -15, -27,
+       1,   7,  -8, -64, -43, -16,   9,   8,
+     -15,  36,  12, -54,   8, -28,  24,  14,
+];
+
+pub const EG_KING: [i32; 64] = [
+     -74, -35, -18, -18, -11,  15,   4, -17,
+     -12,  17,  14,  17,  17,  38,  23,  11,
+      10,  17,  23,  15,  20,  45,  44,  13,
+      -8,  22,  24,  27,  26,  33,  26,   3,
+     -18,  -4,  21,  24,  27,  23,   9, -11,
+     -19,  -3,  11,  21,  23,  16,   7,  -9,
+     -27, -11,   4,  13,  14,   4,  -5, -17,
+     -53, -34, -21, -11, -28, -14, -24, -43,
+];
 
 impl Default for EvalParams {
     fn default() -> Self {
         Self {
-            pawn_value: 100,
-            knight_value: 320,
-            bishop_value: 330,
-            rook_value: 500,
-            queen_value: 900,
-            king_value: 20_000,
-            pawn_pst: [
-                 0,  0,  0,  0,  0,  0,  0,  0,
-                 5, 10, 10,-20,-20, 10, 10,  5,
-                 5, -5,-10,  0,  0,-10, -5,  5,
-                 0,  0,  0, 20, 20,  0,  0,  0,
-                 5,  5, 10, 25, 25, 10,  5,  5,
-                10, 10, 20, 30, 30, 20, 10, 10,
-                50, 50, 50, 50, 50, 50, 50, 50,
-                 0,  0,  0,  0,  0,  0,  0,  0,
-            ],
-            knight_pst: [
-                -50,-40,-30,-30,-30,-30,-40,-50,
-                -40,-20,  0,  5,  5,  0,-20,-40,
-                -30,  5, 10, 15, 15, 10,  5,-30,
-                -30,  0, 15, 20, 20, 15,  0,-30,
-                -30,  5, 15, 20, 20, 15,  5,-30,
-                -30,  0, 10, 15, 15, 10,  0,-30,
-                -40,-20,  0,  0,  0,  0,-20,-40,
-                -50,-40,-30,-30,-30,-30,-40,-50,
-            ],
-            bishop_pst: [
-                -20,-10,-10,-10,-10,-10,-10,-20,
-                -10,  5,  0,  0,  0,  0,  5,-10,
-                -10, 10, 10, 10, 10, 10, 10,-10,
-                -10,  0, 10, 10, 10, 10,  0,-10,
-                -10,  5,  5, 10, 10,  5,  5,-10,
-                -10,  0,  5, 10, 10,  5,  0,-10,
-                -10,  0,  0,  0,  0,  0,  0,-10,
-                -20,-10,-10,-10,-10,-10,-10,-20,
-            ],
-            rook_pst: [
-                 0,  0,  0,  5,  5,  0,  0,  0,
-                -5,  0,  0,  0,  0,  0,  0, -5,
-                -5,  0,  0,  0,  0,  0,  0, -5,
-                -5,  0,  0,  0,  0,  0,  0, -5,
-                -5,  0,  0,  0,  0,  0,  0, -5,
-                -5,  0,  0,  0,  0,  0,  0, -5,
-                 5, 10, 10, 10, 10, 10, 10,  5,
-                 0,  0,  0,  0,  0,  0,  0,  0,
-            ],
-            queen_pst: [
-                -20,-10,-10, -5, -5,-10,-10,-20,
-                -10,  0,  5,  0,  0,  0,  0,-10,
-                -10,  5,  5,  5,  5,  5,  0,-10,
-                  0,  0,  5,  5,  5,  5,  0, -5,
-                 -5,  0,  5,  5,  5,  5,  0, -5,
-                -10,  0,  5,  5,  5,  5,  0,-10,
-                -10,  0,  0,  0,  0,  0,  0,-10,
-                -20,-10,-10, -5, -5,-10,-10,-20,
-            ],
-            king_middlegame_pst: [
-                 20, 30, 10,  0,  0, 10, 30, 20,
-                 20, 20,  0,  0,  0,  0, 20, 20,
-                -10,-20,-20,-30,-30,-20,-10,  0,
-                  0,  0,  0,  0,  0,  0,  0,  0,
-                -20,-30,-30,-40,-40,-30,-20,-10,
-                -30,-40,-40,-50,-50,-40,-30,-20,
-                -40,-50,-50,-60,-60,-50,-40,-30,
-                -50,-60,-60,-70,-70,-60,-50,-40,
-            ],
-            king_endgame_pst: [
-                -50,-40,-30,-20,-20,-30,-40,-50,
-                -30,-20,-10,  0,  0,-10,-20,-30,
-                -30,-10, 10, 20, 20, 10,-10,-30,
-                -30,  0, 20, 30, 30, 20,  0,-30,
-                -30, 10, 30, 40, 40, 30, 10,-30,
-                -30, 20, 40, 50, 50, 40, 20,-30,
-                -30, 30, 50, 60, 60, 50, 30,-30,
-                -30, 40, 60, 80, 80, 60, 40,-30,
-            ],
-            passed_pawn_base: 10,
-            passed_pawn_per_rank: 6,
-            mobility_weight: 2,
-            king_shield_per_pawn: 8,
-            bishop_pair_bonus: 30,
+            mg_value: [82, 337, 365, 477, 1025, 0],
+            eg_value: [94, 281, 297, 512, 936, 0],
+            mg_pst: [MG_PAWN, MG_KNIGHT, MG_BISHOP, MG_ROOK, MG_QUEEN, MG_KING],
+            eg_pst: [EG_PAWN, EG_KNIGHT, EG_BISHOP, EG_ROOK, EG_QUEEN, EG_KING],
+            bishop_pair_mg: 40,
+            bishop_pair_eg: 60,
+            doubled_mg: -10,
+            doubled_eg: -20,
+            isolated_mg: -12,
+            isolated_eg: -15,
+            passed_mg: [0, 5, 10, 20, 35, 60, 100, 0],
+            passed_eg: [0, 10, 20, 35, 60, 100, 150, 0],
+            rook_open_mg: 20,
+            rook_open_eg: 10,
+            rook_semi_mg: 10,
+            rook_semi_eg: 5,
+            mobility_mg: 0,
+            mobility_eg: 0,
+            king_shield_per_pawn: 0,
+            attack_weight: 0,
+            tempo: 15,
         }
     }
 }
@@ -182,35 +264,40 @@ impl EvalParams {
     }
 
     fn to_json(&self) -> String {
-        let mut s = String::new();
-        s.push_str("{\n");
-        s.push_str("  \"schema_version\": 1,\n");
-        s.push_str(&format!("  \"pawn_value\": {},\n", self.pawn_value));
-        s.push_str(&format!("  \"knight_value\": {},\n", self.knight_value));
-        s.push_str(&format!("  \"bishop_value\": {},\n", self.bishop_value));
-        s.push_str(&format!("  \"rook_value\": {},\n", self.rook_value));
-        s.push_str(&format!("  \"queen_value\": {},\n", self.queen_value));
-        s.push_str(&format!("  \"king_value\": {},\n", self.king_value));
-        s.push_str(&format!("  \"passed_pawn_base\": {},\n", self.passed_pawn_base));
-        s.push_str(&format!("  \"passed_pawn_per_rank\": {},\n", self.passed_pawn_per_rank));
-        s.push_str(&format!("  \"mobility_weight\": {},\n", self.mobility_weight));
-        s.push_str(&format!("  \"king_shield_per_pawn\": {},\n", self.king_shield_per_pawn));
-        s.push_str(&format!("  \"bishop_pair_bonus\": {},\n", self.bishop_pair_bonus));
-        let arrays: [(&str, &[i32; 64]); 7] = [
-            ("pawn_pst", &self.pawn_pst),
-            ("knight_pst", &self.knight_pst),
-            ("bishop_pst", &self.bishop_pst),
-            ("rook_pst", &self.rook_pst),
-            ("queen_pst", &self.queen_pst),
-            ("king_middlegame_pst", &self.king_middlegame_pst),
-            ("king_endgame_pst", &self.king_endgame_pst),
+        let mut lines: Vec<String> = Vec::new();
+        lines.push("  \"schema_version\": 3".to_string());
+        let scalars: [(&str, i32); 15] = [
+            ("bishop_pair_mg", self.bishop_pair_mg),
+            ("bishop_pair_eg", self.bishop_pair_eg),
+            ("doubled_mg", self.doubled_mg),
+            ("doubled_eg", self.doubled_eg),
+            ("isolated_mg", self.isolated_mg),
+            ("isolated_eg", self.isolated_eg),
+            ("rook_open_mg", self.rook_open_mg),
+            ("rook_open_eg", self.rook_open_eg),
+            ("rook_semi_mg", self.rook_semi_mg),
+            ("rook_semi_eg", self.rook_semi_eg),
+            ("mobility_mg", self.mobility_mg),
+            ("mobility_eg", self.mobility_eg),
+            ("king_shield_per_pawn", self.king_shield_per_pawn),
+            ("attack_weight", self.attack_weight),
+            ("tempo", self.tempo),
         ];
-        for (i, (name, arr)) in arrays.iter().enumerate() {
-            let vals = arr.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ");
-            s.push_str(&format!("  \"{}\": [{}]{}", name, vals, if i + 1 < arrays.len() { ",\n" } else { "\n" }));
+        for (name, value) in scalars {
+            lines.push(format!("  \"{}\": {}", name, value));
         }
-        s.push_str("}\n");
-        s
+        let arr_line = |name: &str, vals: Vec<String>| format!("  \"{}\": [{}]", name, vals.join(", "));
+        let join = |arr: &[i32]| arr.iter().map(|v| v.to_string()).collect::<Vec<_>>();
+        lines.push(arr_line("mg_value", join(&self.mg_value)));
+        lines.push(arr_line("eg_value", join(&self.eg_value)));
+        lines.push(arr_line("passed_mg", join(&self.passed_mg)));
+        lines.push(arr_line("passed_eg", join(&self.passed_eg)));
+        let names = ["pawn", "knight", "bishop", "rook", "queen", "king"];
+        for (i, name) in names.iter().enumerate() {
+            lines.push(arr_line(&format!("mg_{}_pst", name), join(&self.mg_pst[i])));
+            lines.push(arr_line(&format!("eg_{}_pst", name), join(&self.eg_pst[i])));
+        }
+        format!("{{\n{}\n}}\n", lines.join(",\n"))
     }
 
     fn parse_json_simple(contents: &str) -> Self {
@@ -231,88 +318,66 @@ impl EvalParams {
             }};
         }
 
-        get_number!("\"pawn_value\"", pawn_value);
-        get_number!("\"knight_value\"", knight_value);
-        get_number!("\"bishop_value\"", bishop_value);
-        get_number!("\"rook_value\"", rook_value);
-        get_number!("\"queen_value\"", queen_value);
-        get_number!("\"king_value\"", king_value);
-        get_number!("\"passed_pawn_base\"", passed_pawn_base);
-        get_number!("\"passed_pawn_per_rank\"", passed_pawn_per_rank);
-        get_number!("\"mobility_weight\"", mobility_weight);
+        get_number!("\"bishop_pair_mg\"", bishop_pair_mg);
+        get_number!("\"bishop_pair_eg\"", bishop_pair_eg);
+        get_number!("\"doubled_mg\"", doubled_mg);
+        get_number!("\"doubled_eg\"", doubled_eg);
+        get_number!("\"isolated_mg\"", isolated_mg);
+        get_number!("\"isolated_eg\"", isolated_eg);
+        get_number!("\"rook_open_mg\"", rook_open_mg);
+        get_number!("\"rook_open_eg\"", rook_open_eg);
+        get_number!("\"rook_semi_mg\"", rook_semi_mg);
+        get_number!("\"rook_semi_eg\"", rook_semi_eg);
+        get_number!("\"mobility_mg\"", mobility_mg);
+        get_number!("\"mobility_eg\"", mobility_eg);
         get_number!("\"king_shield_per_pawn\"", king_shield_per_pawn);
-        get_number!("\"bishop_pair_bonus\"", bishop_pair_bonus);
+        get_number!("\"attack_weight\"", attack_weight);
+        get_number!("\"tempo\"", tempo);
 
-        macro_rules! get_array {
-            ($key:expr, $field:ident) => {{
-                if let Some(pos) = contents.find($key) {
-                    let start = pos + $key.len();
-                    let bracket_start = bytes[start..]
-                        .iter()
-                        .position(|&b| b == b'[')
-                        .map(|o| start + o)
-                        .unwrap_or(start);
-                    let bracket_end = bytes[bracket_start..]
-                        .iter()
-                        .position(|&b| b == b']')
-                        .map(|o| bracket_start + o)
-                        .unwrap_or(bracket_start);
-                    let inner = &bytes[bracket_start + 1..bracket_end];
-                    let nums: Vec<i32> = inner
-                        .split(|&b| b == b',')
-                        .filter_map(|s| std::str::from_utf8(s).ok().unwrap_or("").trim().parse().ok())
-                        .collect();
-                    for (i, &v) in nums.iter().enumerate() {
-                        if i < 64 {
-                            params.$field[i] = v;
-                        }
-                    }
+        let parse_array = |key: &str| -> Option<Vec<i32>> {
+            let pos = contents.find(key)?;
+            let start = pos + key.len();
+            let bracket_start = bytes[start..].iter().position(|&b| b == b'[').map(|o| start + o)?;
+            let bracket_end = bytes[bracket_start..].iter().position(|&b| b == b']').map(|o| bracket_start + o)?;
+            let inner = &bytes[bracket_start + 1..bracket_end];
+            let nums: Vec<i32> = inner
+                .split(|&b| b == b',')
+                .filter_map(|s| std::str::from_utf8(s).ok().and_then(|t| t.trim().parse().ok()))
+                .collect();
+            if nums.is_empty() {
+                None
+            } else {
+                Some(nums)
+            }
+        };
+
+        let copy_into = |src: Option<Vec<i32>>, dst: &mut [i32]| {
+            if let Some(v) = src {
+                for (i, &value) in v.iter().enumerate().take(dst.len()) {
+                    dst[i] = value;
                 }
-            }};
+            }
+        };
+
+        copy_into(parse_array("\"mg_value\""), &mut params.mg_value);
+        copy_into(parse_array("\"eg_value\""), &mut params.eg_value);
+        copy_into(parse_array("\"passed_mg\""), &mut params.passed_mg);
+        copy_into(parse_array("\"passed_eg\""), &mut params.passed_eg);
+        let names = ["pawn", "knight", "bishop", "rook", "queen", "king"];
+        for (i, name) in names.iter().enumerate() {
+            copy_into(parse_array(&format!("\"mg_{}_pst\"", name)), &mut params.mg_pst[i]);
+            copy_into(parse_array(&format!("\"eg_{}_pst\"", name)), &mut params.eg_pst[i]);
         }
-
-        get_array!("\"pawn_pst\"", pawn_pst);
-        get_array!("\"knight_pst\"", knight_pst);
-        get_array!("\"bishop_pst\"", bishop_pst);
-        get_array!("\"rook_pst\"", rook_pst);
-        get_array!("\"queen_pst\"", queen_pst);
-        get_array!("\"king_middlegame_pst\"", king_middlegame_pst);
-        get_array!("\"king_endgame_pst\"", king_endgame_pst);
-
         params
     }
 }
 
-fn piece_value(p: &EvalParams, kind: PieceType) -> i32 {
-    match kind {
-        PieceType::Pawn => p.pawn_value,
-        PieceType::Knight => p.knight_value,
-        PieceType::Bishop => p.bishop_value,
-        PieceType::Rook => p.rook_value,
-        PieceType::Queen => p.queen_value,
-        PieceType::King => p.king_value,
-    }
-}
-
 fn pst_index(color: Color, square: Square) -> usize {
-    if color == Color::White {
-        square as usize
-    } else {
-        let file = file_of(square);
-        let rank = 7 - rank_of(square);
-        (rank * 8 + file) as usize
-    }
-}
-
-fn pst_for(p: &EvalParams, kind: PieceType, color: Color, square: Square) -> i32 {
-    let idx = pst_index(color, square);
-    match kind {
-        PieceType::Pawn => p.pawn_pst[idx],
-        PieceType::Knight => p.knight_pst[idx],
-        PieceType::Bishop => p.bishop_pst[idx],
-        PieceType::Rook => p.rook_pst[idx],
-        PieceType::Queen => p.queen_pst[idx],
-        PieceType::King => p.king_middlegame_pst[idx],
+    // Tables are written with the first row = rank 8, last row = rank 1.
+    // Our squares have a1 = 0, so White mirrors the rank and Black does not.
+    match color {
+        Color::White => (square ^ 56) as usize,
+        Color::Black => square as usize,
     }
 }
 
@@ -375,7 +440,7 @@ fn piece_attacks(board: &Board, from: Square, piece: Piece, target: Square) -> b
 }
 
 /// Attack pressure of `attacker` against the enemy king: attacking pieces
-/// near the king, the king zone, and nearby attacking pawns.
+/// near the king and nearby attacking pawns.
 fn attack_pressure(board: &Board, attacker: Color, defender_king: Option<Square>) -> i32 {
     let Some(ks) = defender_king else { return 0 };
     let kf = file_of(ks) as i32;
@@ -470,85 +535,69 @@ struct Analysis {
 }
 
 fn analyze(board: &Board, p: &EvalParams) -> Analysis {
+    let mut mg = [0i32; 2];
+    let mut eg = [0i32; 2];
     let mut mat = [0i32; 2];
-    let mut pst = [0i32; 2];
     let mut king: [Option<Square>; 2] = [None; 2];
     let mut pawns: [Vec<Square>; 2] = [Vec::new(), Vec::new()];
-    let mut pawn_files = [[0u8; 8]; 2];
+    let mut pawn_files = [[0i32; 8]; 2];
     let mut bishops = [0i32; 2];
     let mut knights = [0i32; 2];
-    let mut rooks = [0i32; 2];
-    let mut queens = [0i32; 2];
+    let mut rooks: [Vec<Square>; 2] = [Vec::new(), Vec::new()];
+    let mut phase = 0i32;
 
     for s in 0..64u8 {
         let Some(piece) = board.squares[s as usize] else { continue };
         let ci = colors_index(piece.color);
-        mat[ci] += piece_value(p, piece.kind);
-        match piece.kind {
+        let kind = piece.kind;
+        let ki = kind.index();
+        let idx = pst_index(piece.color, s);
+        mg[ci] += p.mg_value[ki] + p.mg_pst[ki][idx];
+        eg[ci] += p.eg_value[ki] + p.eg_pst[ki][idx];
+        mat[ci] += p.eg_value[ki];
+        match kind {
             PieceType::King => king[ci] = Some(s),
             PieceType::Pawn => {
                 pawns[ci].push(s);
                 pawn_files[ci][file_of(s) as usize] += 1;
-                pst[ci] += pst_for(p, PieceType::Pawn, piece.color, s);
             }
             PieceType::Knight => {
                 knights[ci] += 1;
-                pst[ci] += pst_for(p, PieceType::Knight, piece.color, s);
+                phase += 1;
             }
             PieceType::Bishop => {
                 bishops[ci] += 1;
-                pst[ci] += pst_for(p, PieceType::Bishop, piece.color, s);
+                phase += 1;
             }
             PieceType::Rook => {
-                rooks[ci] += 1;
-                pst[ci] += pst_for(p, PieceType::Rook, piece.color, s);
+                rooks[ci].push(s);
+                phase += 2;
             }
-            PieceType::Queen => {
-                queens[ci] += 1;
-                pst[ci] += pst_for(p, PieceType::Queen, piece.color, s);
-            }
+            PieceType::Queen => phase += 4,
         }
     }
 
-    let phase = (knights[0] + knights[1] + bishops[0] + bishops[1] + 2 * (rooks[0] + rooks[1]) + 4 * (queens[0] + queens[1]))
-        .clamp(0, 24);
+    let phase = phase.clamp(0, 24);
 
-    // Tapered king placement: middlegame table at full phase, endgame table at zero.
-    for ci in 0..2 {
-        if let Some(ks) = king[ci] {
-            let idx = pst_index(color_at(ci), ks);
-            pst[ci] += (p.king_middlegame_pst[idx] * phase + p.king_endgame_pst[idx] * (24 - phase)) / 24;
-        }
-    }
-
-    // Pawn structure (per side, tapered).
-    let mut pawn_mg = [0i32; 2];
-    let mut pawn_eg = [0i32; 2];
+    // Pawn structure, rooks on open files and the bishop pair.
     for ci in 0..2 {
         let color = color_at(ci);
-        let enemy = color.opposite();
-        let eci = colors_index(enemy);
-        // Doubled pawns.
+        let eci = 1 - ci;
         for &count in &pawn_files[ci] {
             if count > 1 {
-                let pen = 15 * (count as i32 - 1);
-                pawn_mg[ci] -= pen;
-                pawn_eg[ci] -= pen;
+                let extra = count - 1;
+                mg[ci] += p.doubled_mg * extra;
+                eg[ci] += p.doubled_eg * extra;
             }
         }
-        // Isolated pawns.
         for &s in &pawns[ci] {
             let f = file_of(s) as i32;
             let left = f > 0 && pawn_files[ci][(f - 1) as usize] > 0;
             let right = f < 7 && pawn_files[ci][(f + 1) as usize] > 0;
             if !left && !right {
-                pawn_mg[ci] -= 12;
-                pawn_eg[ci] -= 12;
+                mg[ci] += p.isolated_mg;
+                eg[ci] += p.isolated_eg;
             }
-        }
-        // Passed pawns: no enemy pawn on the same or adjacent file ahead.
-        for &s in &pawns[ci] {
-            let f = file_of(s) as i32;
             let r = rank_of(s) as i32;
             let blocked = pawns[eci].iter().any(|&s2| {
                 let f2 = file_of(s2) as i32;
@@ -563,26 +612,29 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
                 }
             });
             if !blocked {
-                let advancement = if color == Color::White { r } else { 7 - r };
-                let mg = p.passed_pawn_base + p.passed_pawn_per_rank * advancement;
-                pawn_mg[ci] += mg;
-                pawn_eg[ci] += mg * 3 / 2 + advancement * advancement;
-                // Endgame bonus for a king close to the promotion square.
-                if let Some(ks) = king[ci] {
-                    let promo_rank = if color == Color::White { 7 } else { 0 };
-                    let pf = file_of(s) as i32;
-                    let df = (file_of(ks) as i32 - pf).abs();
-                    let dr = (rank_of(ks) as i32 - promo_rank).abs();
-                    let dist = df.max(dr);
-                    pawn_eg[ci] += (7 - dist).max(0) * 3;
+                let adv = if color == Color::White { r } else { 7 - r };
+                let adv = adv.clamp(0, 7) as usize;
+                mg[ci] += p.passed_mg[adv];
+                eg[ci] += p.passed_eg[adv];
+            }
+        }
+        for &s in &rooks[ci] {
+            let f = file_of(s) as usize;
+            if pawn_files[ci][f] == 0 {
+                if pawn_files[eci][f] == 0 {
+                    mg[ci] += p.rook_open_mg;
+                    eg[ci] += p.rook_open_eg;
+                } else {
+                    mg[ci] += p.rook_semi_mg;
+                    eg[ci] += p.rook_semi_eg;
                 }
             }
         }
+        if bishops[ci] >= 2 {
+            mg[ci] += p.bishop_pair_mg;
+            eg[ci] += p.bishop_pair_eg;
+        }
     }
-
-    // Mobility for both sides without cloning the board.
-    let mobility_w = generate_pseudo_legal_moves_for(board, Color::White).len() as i32;
-    let mobility_b = generate_pseudo_legal_moves_for(board, Color::Black).len() as i32;
 
     // Attack pressure and dynamic plans.
     let attack_w = attack_pressure(board, Color::White, king[1]);
@@ -592,50 +644,53 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
     let plan_black = plan_for(-mat_adv_w, attack_b, attack_w);
 
     let attack_pct = |plan: Plan| match plan {
-        Plan::Offensive => 130,
+        Plan::Offensive => 120,
         Plan::Balanced => 100,
-        Plan::Defensive => 70,
+        Plan::Defensive => 80,
     };
     let shield_pct = |plan: Plan| match plan {
-        Plan::Offensive => 50,
+        Plan::Offensive => 75,
         Plan::Balanced => 100,
-        Plan::Defensive => 175,
+        Plan::Defensive => 130,
     };
 
     let shield_w = king_shield(board, Color::White, king[0]) * p.king_shield_per_pawn * shield_pct(plan_white) / 100;
     let shield_b = king_shield(board, Color::Black, king[1]) * p.king_shield_per_pawn * shield_pct(plan_black) / 100;
-    let attack_score_w = attack_w * 5 * attack_pct(plan_white) / 100;
-    let attack_score_b = attack_b * 5 * attack_pct(plan_black) / 100;
+    let attack_score_w = attack_w * p.attack_weight * attack_pct(plan_white) / 100;
+    let attack_score_b = attack_b * p.attack_weight * attack_pct(plan_black) / 100;
 
-    let bishop_pair_w = if bishops[0] >= 2 { p.bishop_pair_bonus } else { 0 };
-    let bishop_pair_b = if bishops[1] >= 2 { p.bishop_pair_bonus } else { 0 };
+    // Dead-draw guard: no pawns and at most one minor piece per side.
+    let dead_draw = pawns[0].is_empty()
+        && pawns[1].is_empty()
+        && bishops[0] + knights[0] <= 1
+        && bishops[1] + knights[1] <= 1;
 
-    let blended_pawns = |ci: usize| (pawn_mg[ci] * phase + pawn_eg[ci] * (24 - phase)) / 24;
-
-    let score_white = (mat[0] - mat[1])
-        + (pst[0] - pst[1])
-        + (blended_pawns(0) - blended_pawns(1))
-        + (mobility_w - mobility_b) * p.mobility_weight
-        + (bishop_pair_w - bishop_pair_b)
-        + (shield_w - shield_b)
-        + (attack_score_w - attack_score_b);
+    let score_core = (mg[0] - mg[1]) * phase / 24 + (eg[0] - eg[1]) * (24 - phase) / 24;
+    let score_white = if dead_draw {
+        0
+    } else {
+        score_core + ((shield_w - shield_b) + (attack_score_w - attack_score_b)) * phase / 24
+    };
 
     Analysis { score_white, plan_white, plan_black }
 }
 
-/// Full static evaluation from White's perspective, in centipawns.
+/// Full static evaluation from White's perspective, in centipawns (no tempo).
 pub fn evaluate_white_perspective(board: &Board) -> i32 {
     let p = eval_params().read().unwrap();
     analyze(board, &p).score_white
 }
 
 /// Evaluation from the perspective of the side to move, as negamax expects.
+/// Includes the tempo bonus for the side to move.
 pub fn evaluate(board: &Board) -> i32 {
-    let white_perspective = evaluate_white_perspective(board);
-    match board.side_to_move {
-        Color::White => white_perspective,
-        Color::Black => -white_perspective,
-    }
+    let p = eval_params().read().unwrap();
+    let a = analyze(board, &p);
+    let stm = match board.side_to_move {
+        Color::White => a.score_white,
+        Color::Black => -a.score_white,
+    };
+    stm + p.tempo
 }
 
 /// Plan for the side to move in this position.

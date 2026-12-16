@@ -47,7 +47,7 @@ function registerIpc() {
   ipcMain.handle('engine:move', async (_event, args) => {
     const fen = args && typeof args.fen === 'string' ? args.fen.trim() : '';
     if (!fen) throw new Error('Missing board position (FEN)');
-    const depth = Math.max(1, Math.min(8, Number(args && args.depth) || 4));
+    const depth = Math.max(1, Math.min(10, Number(args && args.depth) || 6));
     return engine.requestMove(fen, depth);
   });
 

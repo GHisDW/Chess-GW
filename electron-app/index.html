@@ -207,8 +207,8 @@
     </div>
 
     <div class="slider-row">
-      <label>ChessGW search depth — <span class="slider-value" id="depthLabel">4 ply</span></label>
-      <input type="range" id="depthSlider" min="1" max="6" step="1" value="4">
+      <label>ChessGW search depth — <span class="slider-value" id="depthLabel">6 ply</span></label>
+      <input type="range" id="depthSlider" min="1" max="8" step="1" value="6">
     </div>
     <div class="slider-row">
       <label>Pause between live moves — <span class="slider-value" id="delayLabel">800 ms</span></label>
@@ -675,7 +675,7 @@ let game = startPosition();
 let selected = null;
 let legalFromSelected = [];
 let lastMove = null;         // { from, to }
-let engineDepth = 4;
+let engineDepth = 6;
 let botDepth = BOT_DEPTH;
 let moveDelay = 800;
 let lastEval = null;         // { cp, mate, depth } from White's point of view
@@ -1122,7 +1122,7 @@ function startGame() {
   thinking = false;
   autoActive = false;
   paused = false;
-  engineDepth = Number($('depthSlider').value) || 4;
+  engineDepth = Number($('depthSlider').value) || 6;
   botDepth = BOT_DEPTH;
   moveDelay = Number($('delaySlider').value) || 0;
   game = startPosition();
