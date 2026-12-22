@@ -1,5 +1,97 @@
 # Making ChessGW stronger without neural networks or heavy CPU use
 
+## Status in 0.6.0 (implemented)
+
+Big speed round: depth 15 with MultiPV 3 (3 lines) went from hours per move
+to a few seconds on the test positions below. Same idea, faster code, plus
+stronger pruning.
+
+- **No heap allocation in the search tree.** Move generation now writes into a
+  fixed stack buffer (`MoveBuf`), quiescence and move ordering sort stack
+  arrays, and the per-move PV copies at every node are gone.
+- **SEE and ordering:** static exchange evaluation works in place (no 64-square
+  copy per recursion); move ordering computes each key once (sort key no
+  longer recomputes SEE per comparison) and skips SEE for clearly good
+  captures. Quiescence generates captures and promotions only.
+- **Board occupancy bitboards.** `Board` keeps two occupancy bitboards
+  (White/Black, updated by make/unmake). Move generation and evaluation walk
+  only real pieces instead of all 64 squares.
+- **Evaluation cache.** A per-thread direct-mapped cache (131,072 slots)
+  stores static scores by position hash; it is cleared when tunable
+  parameters change.
+- **Search:** TT index is a power-of-two mask instead of a division; aspiration
+  windows also cover the 2nd and 3rd MultiPV lines; late move reductions use
+  the log formula and start at the 3rd move (also at depth 2 for move 6+);
+  futility pruning to depth 4, late move pruning to depth 4, reverse futility
+  pruning to depth 5, and a deeper null-move reduction at depth 6+.
+- Measured (release build, 2 vCPU, book off, learning off, MultiPV 3,
+  `go depth 15`): rich middlegame 3.0 s, start position 1.5 s, Italian
+  Four Knights 4.6 s. Before this round the same depth-15 x 3 search took
+  hours (depth 9 took 2.3 s, about 2.2x per extra ply). MultiPV 1 depth 9 on
+  the middlegame went from 0.69 s to 0.10 s (7x); MultiPV 3 depth 9 from
+  2.31 s to 0.26 s (9x).
+- Correctness: all unit tests pass, including perft depth 5 (start position)
+  and Kiwipete depth 3. Tactics checked: back-rank mate in 1, Qxf7# and
+  KQ vs K are found.
+- Version string is now `ChessGW 0.6.0`.
+
+## Status in 0.5.0 (implemented)
+
+Speed work only; the search result at fixed depth is unchanged.
+
+- **Cached king squares in `Board`.** `king_square()` used to scan all 64
+  squares on every check test. The board now keeps the two king squares in
+  sync through `make_move` / `unmake_move` / `from_fen`, so check detection is
+  a direct lookup.
+- **Allocation-free evaluation.** `analyze()` no longer creates `Vec`s for
+  pawns and rooks on every leaf; it uses fixed arrays.
+- Measured speed: start position, MultiPV 1, depth 13: 4,985,312 nodes in
+  6.32 s before, 5.25 s after (same nodes, same score, same move).
+- Rejected after measurement: late move pruning at depth <= 2 plus a check
+  extension for every checking move. In 24 games at 100 ms/move the candidate
+  scored only 7.5/24 against the unchanged engine (-137 Elo) and searched
+  much slower; both were reverted.
+- Version string is now `ChessGW 0.5.0`.
+
+## Status in 0.4.0 (implemented)
+
+This round focused on speed, match play and the app mascot. Measured facts:
+
+- **Faster evaluation:** when the attack-pressure and king-shield weights are 0
+  (the default), `analyze()` now skips those expensive loops. Benchmark at
+  depth 8 on a middlegame position: about 0.65 s before, 0.29-0.42 s after
+  (same machine, different load).
+- **Search:** single-PV searches use an aspiration window around the previous
+  depth's score and widen it on a fail-low/fail-high. A countermove table
+  (indexed by the opponent's last move) is added to move ordering.
+- **Opening book:** 16 deeper main lines (16-20 plies) added. Book positions:
+  167 -> 336.
+- **Match mode in the app:** in ChessGW vs ChessVox the engine uses MultiPV 1,
+  best book move (BookVariety 0), depth up to 12 and 12 s per move. The depth
+  slider still controls the human and self-play modes.
+- **Coach Gambit:** offline mascot in `electron-app/coach.js` with predefined
+  sentences, threat detection, moods and notes. It is a UI feature, not an
+  engine strength feature.
+
+Measured tests (all in `matches/h2h/`):
+
+| Test | Result |
+|---|---|
+| Cap check extensions at depth (v040a vs v040b, depth 5, 48 games) | cap LOST ~36 Elo; reverted |
+| Countermove ordering (v040 vs v041, depth 5, 48 games) | about equal (-7 Elo for new; kept) |
+| **v0.3.0 vs v0.4.0, depth 5, 48 games** | **+58.5 Elo for v0.4.0** (24 wins, 16 losses, 8 draws) |
+| v0.3.0 vs v0.4.0, 100 ms/move, 31 games | about equal (-11 Elo for new in partial run) |
+| Engine vs ChessVox, engine White, 10 games before this round | 1.0/10 |
+| Engine vs ChessVox, depth 10, 2 games (engine White then Black) | White drew by repetition, Black lost by mate: 0.5/2 |
+| Engine vs ChessVox, 12 s/move, depth 12 max, book on (2 games, White) | 2 draws: insufficient material, 120-move batch limit |
+| Engine vs ChessVox, 8 s/move, depth 14 max, book off (2 games, White) | 1 loss by checkmate, 1 draw by repetition: 0.5/2 |
+
+So 0.4.0 adds a measured **+58.5 Elo over 0.3.0 at fixed depth 5**; together
+with 0.3.0's +148 Elo over 0.2.0 that is about +200 Elo over the old 0.2.0
+engine. Beating hosted Stockfish 19 (ChessVox) by checkmate is NOT achieved.
+The engine can hold a draw as White at longer time controls, but it does not
+convert to a win.
+
 ## Status in 0.3.0 (implemented)
 
 Strength jump measured against the 0.2.0 engine: 72 head-to-head games at

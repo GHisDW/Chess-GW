@@ -31,12 +31,13 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     min-height: 100vh;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     padding: 22px;
     user-select: none;
   }
-  .screen { width: 100%; max-width: 1000px; }
+  /* Auto vertical margins centre short screens but never clip a tall one. */
+  .screen { width: 100%; max-width: 1000px; margin: auto 0; }
   h1 { font-weight: 600; letter-spacing: 0.5px; font-size: 28px; margin: 0 0 4px; }
   .subtitle { color: var(--text-dim); font-size: 14px; margin-bottom: 22px; }
 
@@ -127,7 +128,82 @@
   .board-coords-file span, .board-coords-rank span { display: block; text-align: center; font-size: 11px; color: var(--text-dim); }
   .board-coords-rank { position: absolute; left: -18px; top: 0; height: 100%; display: grid; grid-template-rows: repeat(8, 62px); }
 
-  .side-panel { flex: 1; min-width: 300px; }
+  .left-col { flex: 0 0 auto; }
+  .coach-box {
+    margin: 12px 0 0 18px;
+    width: 496px;
+    background: linear-gradient(135deg, #232730 0%, #1d2026 70%);
+    border-color: #3b3a32;
+    position: relative;
+    overflow: hidden;
+  }
+  .coach-box::after {
+    content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px;
+    background: radial-gradient(circle, rgba(201,162,75,0.14) 0%, rgba(201,162,75,0) 70%); pointer-events: none;
+  }
+  .coach-head { display: flex; align-items: center; gap: 12px; }
+  .mascot { width: 82px; height: 82px; flex: 0 0 auto; cursor: pointer; }
+  .mascot svg { width: 100%; height: 100%; overflow: visible; animation: mascot-float 3.2s ease-in-out infinite; }
+  @keyframes mascot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .mascot .mascot-head { fill: url(#mascotGold); stroke: #7a5312; stroke-width: 2.2; }
+  .mascot .mascot-ball { fill: url(#mascotGold); stroke: #7a5312; stroke-width: 2.2; }
+  .mascot .mascot-crown { fill: #ffe27a; stroke: #7a5312; stroke-width: 2; stroke-linejoin: round; }
+  .mascot .mascot-jewel { fill: #e07a7a; }
+  .mascot .eye-white { fill: #fffdf5; }
+  .mascot .pupil { fill: #2a2118; transition: transform 0.2s; }
+  .mascot .glint { fill: #ffffff; }
+  .mascot .cheek { fill: #e8896f; opacity: 0.55; }
+  .mascot .brow { stroke: #5a3c0e; stroke-width: 3; stroke-linecap: round; fill: none; }
+  .mascot .brow-l, .mascot .brow-r { transition: transform 0.2s; }
+  .mascot .mouth-line { fill: none; stroke: #4a2f0b; stroke-width: 3.2; stroke-linecap: round; }
+  .mascot .mouth-fill { fill: #4a2f0b; }
+  .mascot .mouth-tongue { fill: #e8896f; }
+  .mascot .mouth { display: none; }
+  .mascot .sweat, .mascot .sparkles { display: none; }
+  .mascot .sparkles { fill: #ffe27a; }
+  .mascot .sweat { fill: #8fd0ff; opacity: 0.9; }
+
+  /* Mouth selection per mood */
+  .mascot[data-mood="happy"] .m-smile, .mascot[data-mood="confident"] .m-smile,
+  .mascot[data-mood="proud"] .m-open-smile, .mascot[data-mood="ecstatic"] .m-open-smile { display: block; }
+  .mascot[data-mood="idle"] .m-smile, .mascot[data-mood="thinking"] .m-o,
+  .mascot[data-mood="focused"] .m-flat, .mascot[data-mood="annoyed"] .m-flat { display: block; }
+  .mascot[data-mood="worried"] .m-frown, .mascot[data-mood="sad"] .m-frown { display: block; }
+
+  /* Eyes and brows */
+  .mascot[data-mood="happy"] .brow-l, .mascot[data-mood="confident"] .brow-l, .mascot[data-mood="proud"] .brow-l, .mascot[data-mood="ecstatic"] .brow-l { transform: translateY(-2px) rotate(-4deg); }
+  .mascot[data-mood="happy"] .brow-r, .mascot[data-mood="confident"] .brow-r, .mascot[data-mood="proud"] .brow-r, .mascot[data-mood="ecstatic"] .brow-r { transform: translateY(-2px) rotate(4deg); }
+  .mascot[data-mood="thinking"] .pupil { transform: translate(0, -3px); }
+  .mascot[data-mood="worried"] .brow-l, .mascot[data-mood="sad"] .brow-l { transform: translateY(-2px) rotate(13deg); }
+  .mascot[data-mood="worried"] .brow-r, .mascot[data-mood="sad"] .brow-r { transform: translateY(-2px) rotate(-13deg); }
+  .mascot[data-mood="focused"] .brow-l { transform: translateY(1px) rotate(9deg); }
+  .mascot[data-mood="focused"] .brow-r { transform: translateY(1px) rotate(-9deg); }
+  .mascot[data-mood="annoyed"] .brow-l { transform: translateY(1px) rotate(12deg); }
+  .mascot[data-mood="annoyed"] .brow-r { transform: translateY(-1px) rotate(-2deg); }
+  .mascot[data-mood="proud"] .sparkles, .mascot[data-mood="ecstatic"] .sparkles, .mascot[data-mood="happy"] .sparkles { display: block; }
+  .mascot[data-mood="worried"] .sweat, .mascot[data-mood="sad"] .sweat { display: block; }
+  .mascot[data-mood="ecstatic"] svg { animation: mascot-cheer 0.7s ease-in-out infinite; }
+  @keyframes mascot-cheer { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+
+  .coach-id { flex: 1; min-width: 0; }
+  .coach-name { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.3px; }
+  .coach-role { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .coach-bubble {
+    margin-top: 9px; background: #f6ecd4; color: #2a2118; border-radius: 10px;
+    padding: 10px 12px; font-size: 13.5px; line-height: 1.45; position: relative; min-height: 42px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25); user-select: text;
+  }
+  .coach-bubble::before {
+    content: ""; position: absolute; top: -7px; left: 32px; width: 14px; height: 14px;
+    background: #f6ecd4; transform: rotate(45deg); border-radius: 2px;
+  }
+  .coach-bubble.pop { animation: bubble-pop 0.25s ease-out; }
+  @keyframes bubble-pop { 0% { transform: scale(0.96); opacity: 0.65; } 100% { transform: scale(1); opacity: 1; } }
+  .coach-notes { margin-top: 8px; display: grid; gap: 4px; }
+  .coach-note { font-size: 12px; color: var(--text-dim); line-height: 1.4; padding-left: 14px; position: relative; }
+  .coach-note::before { content: "▸"; position: absolute; left: 1px; color: var(--accent); }
+
+  .side-panel { flex: 1; min-width: 300px; margin-top: 6px; }
   .panel-box {
     background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px;
     padding: 14px; margin-bottom: 12px;
@@ -143,6 +219,10 @@
   .history { max-height: 150px; overflow-y: auto; font-size: 13px; line-height: 1.75; font-variant-numeric: tabular-nums; }
   .history-row { display: grid; grid-template-columns: 30px 1fr 1fr; gap: 4px; }
   .history-row .mv-num { color: var(--text-dim); }
+  .history-row.branch-row { grid-template-columns: 28px 58px 1fr 56px; gap: 6px; align-items: baseline; }
+  .history-row.branch-row .mv { white-space: nowrap; }
+  .history-row.branch-row .branch-score { text-align: right; font-variant-numeric: tabular-nums; }
+  .history-row.branch-row .branch-reply { color: var(--text-dim); }
   .history-empty { color: var(--text-dim); font-size: 13px; }
 
   .pgn-box {
@@ -238,10 +318,57 @@
     <span class="mode-pill" id="modePill">You vs ChessGW</span>
   </div>
   <div class="game-layout">
-    <div class="board-wrap">
-      <div class="board-coords-rank" id="rankCoords"></div>
-      <div class="board" id="board"></div>
-      <div class="board-coords-file" id="fileCoords"></div>
+    <div class="left-col">
+      <div class="board-wrap">
+        <div class="board-coords-rank" id="rankCoords"></div>
+        <div class="board" id="board"></div>
+        <div class="board-coords-file" id="fileCoords"></div>
+      </div>
+      <div class="panel-box coach-box">
+        <div class="panel-title">Coach Gambit</div>
+        <div class="coach-head">
+          <div class="mascot" id="mascot" data-mood="idle" title="Gambit, the ChessGW mascot">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Gambit mascot">
+              <defs>
+                <linearGradient id="mascotGold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#ffe89a"/>
+                  <stop offset="0.55" stop-color="#f2c552"/>
+                  <stop offset="1" stop-color="#d99a2b"/>
+                </linearGradient>
+              </defs>
+              <ellipse cx="50" cy="93" rx="27" ry="5" fill="rgba(0,0,0,0.35)"/>
+              <path class="mascot-crown" d="M31 27 L34 10 L43 18 L50 5 L57 18 L66 10 L69 27 Z"/>
+              <circle class="mascot-jewel" cx="50" cy="23" r="2.6"/>
+              <circle class="mascot-jewel" cx="38" cy="23" r="2"/>
+              <circle class="mascot-jewel" cx="62" cy="23" r="2"/>
+              <circle class="mascot-ball" cx="50" cy="28" r="9"/>
+              <circle class="mascot-head" cx="50" cy="59" r="31"/>
+              <ellipse class="cheek" cx="27" cy="69" rx="7" ry="4"/>
+              <ellipse class="cheek" cx="73" cy="69" rx="7" ry="4"/>
+              <ellipse class="eye-white" cx="38" cy="55" rx="8.5" ry="9.5"/>
+              <ellipse class="eye-white" cx="62" cy="55" rx="8.5" ry="9.5"/>
+              <g class="pupil"><circle cx="39" cy="56" r="4.6"/><circle cx="63" cy="56" r="4.6"/></g>
+              <circle class="glint" cx="37.5" cy="54" r="1.5"/>
+              <circle class="glint" cx="61.5" cy="54" r="1.5"/>
+              <path class="brow brow-l" d="M29 43 L45 40"/>
+              <path class="brow brow-r" d="M55 40 L71 43"/>
+              <g class="mouth m-smile"><path class="mouth-line" d="M37 69 Q50 81 63 69"/></g>
+              <g class="mouth m-open-smile"><path class="mouth-fill" d="M35 68 Q50 72 65 68 Q61 86 50 86 Q39 86 35 68 Z"/><path class="mouth-tongue" d="M42 79 Q50 74 58 79 Q54 85 50 85 Q46 85 42 79 Z"/></g>
+              <g class="mouth m-flat"><path class="mouth-line" d="M40 73 Q50 71 60 73"/></g>
+              <g class="mouth m-frown"><path class="mouth-line" d="M38 77 Q50 67 62 77"/></g>
+              <g class="mouth m-o"><ellipse class="mouth-fill" cx="50" cy="74" rx="4.5" ry="5.5"/></g>
+              <g class="sweat"><path d="M81 35 Q86 42 81 45 Q76 42 81 35 Z"/></g>
+              <g class="sparkles"><path d="M13 22 l2.2 5 5 2.2 -5 2.2 -2.2 5 -2.2 -5 -5 -2.2 5 -2.2 Z"/><path d="M87 60 l1.6 3.6 3.6 1.6 -3.6 1.6 -1.6 3.6 -1.6 -3.6 -3.6 -1.6 3.6 -1.6 Z"/></g>
+            </svg>
+          </div>
+          <div class="coach-id">
+            <div class="coach-name">Gambit</div>
+            <div class="coach-role">ChessGW mascot · explains every move</div>
+          </div>
+        </div>
+        <div class="coach-bubble" id="coachBubble">Hi! I am Gambit. Start a game and I will tell you what I play and why.</div>
+        <div class="coach-notes" id="coachNotes"></div>
+      </div>
     </div>
     <div class="side-panel">
       <div class="panel-box">
@@ -251,7 +378,7 @@
         <div class="info-row"><span><span class="player-dot w"></span>White</span><b id="whiteName">You</b></div>
         <div class="info-row"><span><span class="player-dot b"></span>Black</span><b id="blackName">ChessGW</b></div>
         <div class="info-row"><span>Evaluation</span><b id="evalLabel">+0.0</b></div>
-        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.2.0</b></div>
+        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.4.0</b></div>
         <div class="info-row"><span>Plan</span><b id="planLabel">—</b></div>
       </div>
       <div class="panel-box">
@@ -288,6 +415,7 @@
 
 <div class="toast hidden" id="toast"></div>
 
+<script src="coach.js"></script>
 <script>
 'use strict';
 
@@ -298,9 +426,14 @@
  * ========================================================================= */
 
 const FILES = ['a','b','c','d','e','f','g','h'];
-const ENGINE_NAME = 'ChessGW 0.2.0';
+const ENGINE_NAME = 'ChessGW 0.4.0';
 const BOT_NAME = 'ChessVox (Stockfish)';
 const BOT_DEPTH = 10;
+// In the ChessVox match the engine uses its full strength: one line, best book
+// move, and a time budget per move (depth 12 is the ceiling).
+const BOT_ENGINE_DEPTH = 12;
+const BOT_ENGINE_MOVETIME = 12000;
+const HUMAN_SEARCH_OPTS = { multiPv: 5, bookVariety: 40, ownBook: true };
 
 const PIECE_GLYPH = {
   w: { K: '\u2654', Q: '\u2655', R: '\u2656', B: '\u2657', N: '\u2658', P: '\u2659' },
@@ -677,6 +810,7 @@ let legalFromSelected = [];
 let lastMove = null;         // { from, to }
 let engineDepth = 6;
 let botDepth = BOT_DEPTH;
+let botEngineDepth = BOT_ENGINE_DEPTH;
 let moveDelay = 800;
 let lastEval = null;         // { cp, mate, depth } from White's point of view
 let lastBranches = [];       // top candidate move lines from the engine
@@ -885,7 +1019,7 @@ function renderBranches() {
   for (const b of lastBranches) {
     const move = (b.pv && b.pv[0]) || '—';
     const reply = (b.pv && b.pv[1]) || '…';
-    html += '<div class="history-row"><span class="mv-num">#' + b.rank + '</span><span class="mv">' + move + '</span><span class="mv">reply ' + reply + '</span><span class="mv">' + formatBranchScore(b) + '</span></div>';
+    html += '<div class="history-row branch-row"><span class="mv-num">#' + b.rank + '</span><span class="mv">' + move + '</span><span class="mv branch-reply">reply ' + reply + '</span><span class="mv branch-score">' + formatBranchScore(b) + '</span></div>';
   }
   el.innerHTML = html;
 }
@@ -914,7 +1048,9 @@ function render() {
   $('whiteName').textContent = playerName('w');
   $('blackName').textContent = playerName('b');
   evalLabel.textContent = formatEval();
-  engineLabel.textContent = ENGINE_NAME + ' · depth ' + engineDepth;
+  engineLabel.textContent = (mode === 'bot')
+    ? ENGINE_NAME + ' · match mode: depth ' + botEngineDepth + ' max / ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
+    : ENGINE_NAME + ' · depth ' + engineDepth;
   $('planLabel').textContent = lastPlan ? lastPlan + (lastBook ? ' · ' + lastBook : '') : '—';
   renderBranches();
   maybeAutoSave(gameStatus(game));
@@ -927,6 +1063,38 @@ function showToast(text) {
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+/* ---- Coach Gambit (mascot) ---- */
+function coachSay(res) {
+  if (!res || !window.ChessCoach) return;
+  const mascot = $('mascot');
+  if (mascot) mascot.dataset.mood = res.mood || 'focused';
+  const bubble = $('coachBubble');
+  if (bubble) {
+    bubble.textContent = res.speech || '';
+    bubble.classList.remove('pop');
+    void bubble.offsetWidth;
+    bubble.classList.add('pop');
+  }
+  const notes = $('coachNotes');
+  if (notes) {
+    notes.innerHTML = '';
+    for (const line of (res.notes || [])) {
+      const row = document.createElement('div');
+      row.className = 'coach-note';
+      row.textContent = line;
+      notes.appendChild(row);
+    }
+  }
+}
+
+function coachGameEndIfNeeded() {
+  const st = gameStatus(game);
+  if (st.status === 'in-progress') return false;
+  const engineColor = mode === 'human' ? 'b' : 'w';
+  coachSay(ChessCoach.gameOver(st, { mode, engineColor, plies: game.history.length }));
+  return true;
 }
 
 /* ================= Game flow ================= */
@@ -966,9 +1134,16 @@ function onSquareClick(idx) {
 }
 
 function commitHumanMove(mv) {
+  const prev = game;
   pushMove(mv);
+  const next = game;
+  const san = next.history[next.history.length - 1].san;
   render();
-  maybeComputerMove();
+  let reaction = null;
+  if (!coachGameEndIfNeeded()) {
+    reaction = ChessCoach.onOpponentMove(prev, mv, next, { san, engineColor: 'b', ply: next.history.length });
+  }
+  maybeComputerMove(reaction);
 }
 
 function showPromotionModal(mv) {
@@ -990,15 +1165,24 @@ function showPromotionModal(mv) {
   modal.classList.remove('hidden');
 }
 
-async function maybeComputerMove() {
+async function maybeComputerMove(reaction) {
   const gen = ++autoGen;
   if (gameStatus(game).status !== 'in-progress' || game.turn !== 'b') return;
   thinking = true;
   renderControls();
   statusLine.textContent = 'ChessGW is thinking…';
   statusSub.textContent = 'Searching to depth ' + engineDepth;
+  if (reaction) {
+    coachSay({
+      mood: reaction.mood,
+      speech: reaction.speech + ' Let me think how to answer.',
+      notes: reaction.notes,
+    });
+  } else {
+    coachSay(ChessCoach.thinking({ who: 'engine', depth: engineDepth }));
+  }
   try {
-    const r = await window.chessGW.getEngineMove(stateToFen(game), engineDepth);
+    const r = await window.chessGW.getEngineMove(stateToFen(game), engineDepth, HUMAN_SEARCH_OPTS);
     if (gen !== autoGen) return;
     const mv = uciToMove(game, r.bestmove);
     thinking = false;
@@ -1014,8 +1198,15 @@ async function maybeComputerMove() {
     lastBranches = r.branches || [];
     lastPlan = r.plan || '';
     lastBook = r.book || '';
+    const prev = game;
     pushMove(mv);
+    const next = game;
+    const san = next.history[next.history.length - 1].san;
+    coachSay(ChessCoach.onEngineMove(prev, mv, next, r, {
+      san, engineColor: 'b', plan: lastPlan, book: lastBook, depth: r.depth, ply: next.history.length,
+    }));
     render();
+    coachGameEndIfNeeded();
   } catch (err) {
     if (gen !== autoGen) return;
     thinking = false;
@@ -1048,12 +1239,19 @@ async function runAutoLoop() {
     const botTurn = mode === 'bot' && side === 'b';
     thinking = true;
     renderControls();
+    const matchMode = mode === 'bot';
+    const thisDepth = matchMode ? botEngineDepth : engineDepth;
     statusLine.textContent = (botTurn ? 'ChessVox' : 'ChessGW') + ' is thinking…';
     statusSub.textContent = botTurn
       ? 'Hosted Stockfish, depth ' + botDepth + ' — waiting for the ChessVox API'
-      : 'Searching to depth ' + engineDepth;
+      : (matchMode
+        ? 'Match mode: up to depth ' + botEngineDepth + ', ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
+        : 'Searching to depth ' + engineDepth);
+    // Keep the last move explanation in the coach bubble while the next
+    // side thinks. The status box already shows who is thinking.
 
     let uci = null;
+    let engineInfo = null;
     try {
       if (botTurn) {
         const r = await window.chessGW.getBotMove(stateToFen(game), botDepth);
@@ -1064,7 +1262,8 @@ async function runAutoLoop() {
         if (mate !== null && r.sideToMove === 'black') mate = -mate;
         lastEval = { cp: cp ?? null, mate: mate ?? null, depth: r.depth };
       } else {
-        const r = await window.chessGW.getEngineMove(stateToFen(game), engineDepth);
+        const searchOpts = matchMode ? { multiPv: 1, bookVariety: 0, ownBook: true, movetime: BOT_ENGINE_MOVETIME } : HUMAN_SEARCH_OPTS;
+        const r = await window.chessGW.getEngineMove(stateToFen(game), thisDepth, searchOpts);
         if (gen !== autoGen) return;
         uci = r.bestmove;
         let cp = r.scoreCp, mate = r.mateIn;
@@ -1074,6 +1273,7 @@ async function runAutoLoop() {
         lastBranches = r.branches || [];
         lastPlan = r.plan || '';
         lastBook = r.book || '';
+        engineInfo = r;
       }
     } catch (err) {
       if (gen !== autoGen) return;
@@ -1099,10 +1299,25 @@ async function runAutoLoop() {
       return;
     }
     thinking = false;
+    const prev = game;
     pushMove(mv);
+    const next = game;
+    const san = next.history[next.history.length - 1].san;
+    const ourMove = mode === 'selfplay' || (mode === 'bot' && side === 'w');
+    if (ourMove) {
+      coachSay(ChessCoach.onEngineMove(prev, mv, next, engineInfo, {
+        san, engineColor: side, plan: lastPlan, book: lastBook,
+        depth: engineInfo ? engineInfo.depth : engineDepth, ply: next.history.length,
+      }));
+    } else {
+      coachSay(ChessCoach.onOpponentMove(prev, mv, next, {
+        san, engineColor: 'w', ply: next.history.length,
+        expectedPv: (lastBranches[0] && lastBranches[0].pv) || [],
+      }));
+    }
     render();
 
-    if (gameStatus(game).status !== 'in-progress') { finishAuto(); return; }
+    if (gameStatus(game).status !== 'in-progress') { coachGameEndIfNeeded(); finishAuto(); return; }
     if (paused) { autoActive = false; renderControls(); return; }
     if (moveDelay > 0) {
       await sleep(moveDelay);
@@ -1130,11 +1345,15 @@ function startGame() {
   legalFromSelected = [];
   lastMove = null;
   lastEval = null;
+  lastBranches = [];
+  lastPlan = '';
+  lastBook = '';
 
   $('launchScreen').classList.add('hidden');
   $('gameScreen').classList.remove('hidden');
   $('modePill').textContent = modeLabel(mode);
   render();
+  coachSay(ChessCoach.greeting({ mode, engineColor: mode === 'human' ? 'b' : 'w' }));
 
   if (mode === 'human') {
     statusLine.textContent = 'White to move';
@@ -1220,6 +1439,7 @@ $('undoBtn').addEventListener('click', () => {
   lastMove = moves.length ? { from: moves[moves.length - 1].mv.from, to: moves[moves.length - 1].mv.to } : null;
   lastEval = null;
   render();
+  coachSay({ mood: 'focused', speech: 'Let us take that move back. Show me another idea, and I will tell you what I see.', notes: [] });
 });
 
 $('newGameBtn').addEventListener('click', backToLaunch);

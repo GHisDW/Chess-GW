@@ -87,21 +87,23 @@ class Engine {
     return this.readyPromise;
   }
 
-  requestMove(fen, depth) {
-    const p = this.chain.catch(() => {}).then(() => this._move(fen, depth));
+  requestMove(fen, depth, options) {
+    const p = this.chain.catch(() => {}).then(() => this._move(fen, depth, options));
     this.chain = p.catch(() => {});
     return p;
   }
 
-  async _move(fen, depth) {
+  async _move(fen, depth, options) {
     await this.start();
     const child = this.child;
     if (!child || !child.stdin || !child.stdin.writable) {
       throw new Error('Engine is not running');
     }
+    const opts = options || {};
+    const moveTimeMs = Math.max(0, Number(opts.movetime) || 0);
 
     return new Promise((resolve, reject) => {
-      const info = { depth: 0, scoreCp: null, mateIn: null, pv: [], branches: [], plan: null, book: null };
+      const info = { depth: 0, scoreCp: null, mateIn: null, pv: [], branches: [], plan: null, book: null, nodes: null, timeMs: null };
       let current;
       const finish = (err, result) => {
         if (this.pending !== current) return;
@@ -113,7 +115,7 @@ class Engine {
       const timer = setTimeout(() => {
         this.kill();
         finish(new Error('Engine search timed out'));
-      }, 60000);
+      }, Math.max(60000, moveTimeMs + 20000));
 
       current = {
         timer,
@@ -129,6 +131,10 @@ class Engine {
             const nd = d ? Number(d[1]) : info.depth;
             if (nd > info.depth) info.branches = [];
             if (d) info.depth = nd;
+            const nn = line.match(/\bnodes (\d+)/);
+            if (nn) info.nodes = Number(nn[1]);
+            const tt = line.match(/\btime (\d+)/);
+            if (tt) info.timeMs = Number(tt[1]);
             const cp = line.match(/\bscore cp (-?\d+)/);
             const mate = line.match(/\bscore mate (-?\d+)/);
             const pv = line.match(/\bpv (.+)$/);
@@ -168,6 +174,8 @@ class Engine {
               branches: info.branches.filter(Boolean),
               plan: info.plan,
               book: info.book,
+              nodes: info.nodes,
+              timeMs: info.timeMs,
             });
           }
         },
@@ -175,7 +183,13 @@ class Engine {
       this.pending = current;
 
       try {
-        child.stdin.write(`position fen ${fen}\ngo depth ${depth}\n`);
+        const setup = [];
+        if (opts.multiPv != null) setup.push(`setoption name MultiPV value ${Math.max(1, Math.min(5, Number(opts.multiPv) || 5))}`);
+        if (opts.bookVariety != null) setup.push(`setoption name BookVariety value ${Math.max(0, Math.min(200, Number(opts.bookVariety) || 0))}`);
+        if (opts.ownBook != null) setup.push(`setoption name OwnBook value ${opts.ownBook ? 'true' : 'false'}`);
+        if (opts.learning != null) setup.push(`setoption name Learning value ${opts.learning ? 'true' : 'false'}`);
+        const go = `go depth ${depth}` + (moveTimeMs > 0 ? ` movetime ${Math.round(moveTimeMs)}` : '');
+        child.stdin.write(`${setup.length ? setup.join('\n') + '\n' : ''}position fen ${fen}\n${go}\n`);
       } catch (err) {
         finish(err);
       }

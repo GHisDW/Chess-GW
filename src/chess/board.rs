@@ -19,6 +19,12 @@ pub struct Board {
     pub halfmove_clock: u32,
     pub fullmove_number: u32,
     pub hash: u64,
+    /// Cached king squares: [White, Black]. Kept in sync by make/unmake so
+    /// check detection does not scan the whole board at every node.
+    king_sq: [Option<Square>; 2],
+    /// Occupancy bitboards: [White, Black]. Kept in sync by make/unmake so
+    /// move generation and evaluation only touch real pieces.
+    occ: [u64; 2],
 }
 
 /// Information needed to undo a null move (passing the turn).
@@ -38,6 +44,7 @@ pub struct UndoState {
     pub en_passant: Option<Square>,
     pub halfmove_clock: u32,
     pub hash: u64,
+    occ: [u64; 2],
 }
 
 struct ZobristKeys {
@@ -159,6 +166,20 @@ impl Board {
         let halfmove_clock = parts.get(4).and_then(|s| s.parse().ok()).unwrap_or(0);
         let fullmove_number = parts.get(5).and_then(|s| s.parse().ok()).unwrap_or(1);
 
+        let mut king_sq = [None; 2];
+        for (i, slot) in squares.iter().enumerate() {
+            if let Some(p) = slot {
+                if p.kind == PieceType::King {
+                    king_sq[if p.color == Color::White { 0 } else { 1 }] = Some(i as Square);
+                }
+            }
+        }
+        let mut occ = [0u64; 2];
+        for (i, slot) in squares.iter().enumerate() {
+            if let Some(p) = slot {
+                occ[if p.color == Color::White { 0 } else { 1 }] |= 1u64 << i;
+            }
+        }
         let mut board = Board {
             squares,
             side_to_move,
@@ -167,6 +188,8 @@ impl Board {
             halfmove_clock,
             fullmove_number,
             hash: 0,
+            king_sq,
+            occ,
         };
         board.hash = board.compute_hash();
         Ok(board)
@@ -255,10 +278,13 @@ impl Board {
     }
 
     pub fn king_square(&self, color: Color) -> Option<Square> {
-        self.squares.iter().enumerate().find_map(|(i, p)| match p {
-            Some(piece) if piece.color == color && piece.kind == PieceType::King => Some(i as Square),
-            _ => None,
-        })
+        self.king_sq[if color == Color::White { 0 } else { 1 }]
+    }
+
+    /// Bitboard of all squares occupied by pieces of `color`.
+    #[inline]
+    pub fn occupancy(&self, color: Color) -> u64 {
+        self.occ[if color == Color::White { 0 } else { 1 }]
     }
 
     /// Applies a move that the caller guarantees is at least pseudo-legal.
@@ -278,9 +304,12 @@ impl Board {
             en_passant: self.en_passant,
             halfmove_clock: self.halfmove_clock,
             hash: self.hash,
+            occ: self.occ,
         };
 
         let moving = self.squares[mv.from as usize].expect("make_move called on empty square");
+        let ci = if moving.color == Color::White { 0 } else { 1 };
+        let oi = 1 - ci;
 
         // Clear old en passant / castling hash contributions before mutating state.
         if let Some(epsq) = self.en_passant {
@@ -293,14 +322,18 @@ impl Board {
             let cap_sq = sq(file_of(mv.to), rank_of(mv.from));
             if let Some(cap) = self.squares[cap_sq as usize].take() {
                 self.hash ^= z.piece_square[piece_key_index(cap)][cap_sq as usize];
+                self.occ[oi] &= !(1u64 << cap_sq);
             }
         } else if let Some(cap) = self.squares[mv.to as usize] {
             self.hash ^= z.piece_square[piece_key_index(cap)][mv.to as usize];
+            self.occ[oi] &= !(1u64 << mv.to);
         }
 
         // Move the piece (handling promotion).
         self.hash ^= z.piece_square[piece_key_index(moving)][mv.from as usize];
         self.squares[mv.from as usize] = None;
+        self.occ[ci] &= !(1u64 << mv.from);
+        self.occ[ci] |= 1u64 << mv.to;
         let placed = if let Some(promo) = mv.promotion() {
             Piece { color: moving.color, kind: promo }
         } else {
@@ -308,6 +341,9 @@ impl Board {
         };
         self.hash ^= z.piece_square[piece_key_index(placed)][mv.to as usize];
         self.squares[mv.to as usize] = Some(placed);
+        if moving.kind == PieceType::King {
+            self.king_sq[if moving.color == Color::White { 0 } else { 1 }] = Some(mv.to);
+        }
 
         // Castling: move the rook too.
         match mv.flag {
@@ -319,6 +355,8 @@ impl Board {
                 self.hash ^= z.piece_square[piece_key_index(rook)][rook_from as usize];
                 self.hash ^= z.piece_square[piece_key_index(rook)][rook_to as usize];
                 self.squares[rook_to as usize] = Some(rook);
+                self.occ[ci] &= !(1u64 << rook_from);
+                self.occ[ci] |= 1u64 << rook_to;
             }
             MoveFlag::CastleQueenSide => {
                 let rank = rank_of(mv.from);
@@ -328,6 +366,8 @@ impl Board {
                 self.hash ^= z.piece_square[piece_key_index(rook)][rook_from as usize];
                 self.hash ^= z.piece_square[piece_key_index(rook)][rook_to as usize];
                 self.squares[rook_to as usize] = Some(rook);
+                self.occ[ci] &= !(1u64 << rook_from);
+                self.occ[ci] |= 1u64 << rook_to;
             }
             _ => {}
         }
@@ -415,6 +455,7 @@ impl Board {
 
     pub fn unmake_move(&mut self, undo: UndoState) {
         self.side_to_move = self.side_to_move.opposite();
+        self.occ = undo.occ;
         let mv = undo.mv;
         let moved_to = self.squares[mv.to as usize].expect("piece must be on destination to unmake");
         let original = if mv.promotion().is_some() {
@@ -424,6 +465,9 @@ impl Board {
         };
         self.squares[mv.to as usize] = None;
         self.squares[mv.from as usize] = Some(original);
+        if original.kind == PieceType::King {
+            self.king_sq[if original.color == Color::White { 0 } else { 1 }] = Some(mv.from);
+        }
 
         match mv.flag {
             MoveFlag::EnPassantCapture => {

@@ -20,6 +20,49 @@ const KING_OFFSETS: [(i8, i8); 8] = [
 const BISHOP_DIRS: [(i8, i8); 4] = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
 const ROOK_DIRS: [(i8, i8); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
+/// Maximum number of pseudo-legal moves in any position (the known maximum
+/// of legal moves is 218, so 256 leaves room for pinned pieces).
+pub const MAX_MOVES: usize = 256;
+
+/// A move that no legal move equals; used to fill the fixed buffer.
+const PLACEHOLDER: Move = Move { from: 0, to: 0, flag: MoveFlag::Quiet };
+
+/// Fixed-size move buffer. Keeping it on the stack removes the heap
+/// allocation that a `Vec` per node would need.
+pub struct MoveBuf {
+    moves: [Move; MAX_MOVES],
+    len: usize,
+}
+
+impl MoveBuf {
+    #[inline]
+    pub fn new() -> MoveBuf {
+        MoveBuf { moves: [PLACEHOLDER; MAX_MOVES], len: 0 }
+    }
+
+    #[inline]
+    pub fn push(&mut self, mv: Move) {
+        if self.len < MAX_MOVES {
+            self.moves[self.len] = mv;
+            self.len += 1;
+        }
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    #[inline]
+    pub fn as_mut_slice(&mut self) -> &mut [Move] {
+        &mut self.moves[..self.len]
+    }
+
+    #[inline]
+    pub fn as_slice(&self) -> &[Move] {
+        &self.moves[..self.len]
+    }
+}
 fn in_bounds(file: i8, rank: i8) -> bool {
     (0..8).contains(&file) && (0..8).contains(&rank)
 }
@@ -110,7 +153,7 @@ pub fn in_check(board: &Board, color: Color) -> bool {
     }
 }
 
-fn push_pawn_moves(board: &Board, from: Square, moves: &mut Vec<Move>) {
+fn push_pawn_moves(board: &Board, from: Square, moves: &mut MoveBuf, captures_only: bool) {
     let piece = board.squares[from as usize].unwrap();
     let color = piece.color;
     let (dir, start_rank, promo_rank): (i8, u8, u8) = if color == Color::White {
@@ -129,7 +172,7 @@ fn push_pawn_moves(board: &Board, from: Square, moves: &mut Vec<Move>) {
                 for promo in [PieceType::Queen, PieceType::Rook, PieceType::Bishop, PieceType::Knight] {
                     moves.push(Move { from, to, flag: MoveFlag::Promotion(promo) });
                 }
-            } else {
+            } else if !captures_only {
                 moves.push(Move { from, to, flag: MoveFlag::Quiet });
                 if rank_of(from) == start_rank {
                     let two_r = r + 2 * dir;
@@ -165,7 +208,7 @@ fn push_pawn_moves(board: &Board, from: Square, moves: &mut Vec<Move>) {
     }
 }
 
-fn push_sliding_moves(board: &Board, from: Square, dirs: &[(i8, i8)], moves: &mut Vec<Move>) {
+fn push_sliding_moves(board: &Board, from: Square, dirs: &[(i8, i8)], moves: &mut MoveBuf, captures_only: bool) {
     let piece = board.squares[from as usize].unwrap();
     let f0 = file_of(from) as i8;
     let r0 = rank_of(from) as i8;
@@ -175,7 +218,11 @@ fn push_sliding_moves(board: &Board, from: Square, dirs: &[(i8, i8)], moves: &mu
         while in_bounds(f, r) {
             let to = sq(f as u8, r as u8);
             match board.squares[to as usize] {
-                None => moves.push(Move { from, to, flag: MoveFlag::Quiet }),
+                None => {
+                    if !captures_only {
+                        moves.push(Move { from, to, flag: MoveFlag::Quiet });
+                    }
+                }
                 Some(target) => {
                     if target.color != piece.color {
                         moves.push(Move { from, to, flag: MoveFlag::Capture });
@@ -189,7 +236,7 @@ fn push_sliding_moves(board: &Board, from: Square, dirs: &[(i8, i8)], moves: &mu
     }
 }
 
-fn push_stepping_moves(board: &Board, from: Square, offsets: &[(i8, i8)], moves: &mut Vec<Move>) {
+fn push_stepping_moves(board: &Board, from: Square, offsets: &[(i8, i8)], moves: &mut MoveBuf, captures_only: bool) {
     let piece = board.squares[from as usize].unwrap();
     let f0 = file_of(from) as i8;
     let r0 = rank_of(from) as i8;
@@ -201,7 +248,11 @@ fn push_stepping_moves(board: &Board, from: Square, offsets: &[(i8, i8)], moves:
         }
         let to = sq(f as u8, r as u8);
         match board.squares[to as usize] {
-            None => moves.push(Move { from, to, flag: MoveFlag::Quiet }),
+            None => {
+                if !captures_only {
+                    moves.push(Move { from, to, flag: MoveFlag::Quiet });
+                }
+            }
             Some(target) if target.color != piece.color => {
                 moves.push(Move { from, to, flag: MoveFlag::Capture })
             }
@@ -210,7 +261,7 @@ fn push_stepping_moves(board: &Board, from: Square, offsets: &[(i8, i8)], moves:
     }
 }
 
-fn push_castling_moves(board: &Board, color: Color, moves: &mut Vec<Move>) {
+fn push_castling_moves(board: &Board, color: Color, moves: &mut MoveBuf) {
     let rank = if color == Color::White { 0 } else { 7 };
     let (king_side_right, queen_side_right) = if color == Color::White {
         (board.castling.white_kingside, board.castling.white_queenside)
@@ -258,6 +309,42 @@ fn push_castling_moves(board: &Board, color: Color, moves: &mut Vec<Move>) {
     }
 }
 
+/// Fills `out` with all pseudo-legal moves for `color` (does not exclude
+/// moves that leave the mover's own king in check).
+pub fn generate_pseudo_legal_moves_into(board: &Board, color: Color, out: &mut MoveBuf) {
+    generate_moves_into(board, color, out, false);
+}
+
+/// Fills `out` with captures and promotions only (used by quiescence
+/// search, which never needs quiet moves).
+pub fn generate_captures_into(board: &Board, color: Color, out: &mut MoveBuf) {
+    generate_moves_into(board, color, out, true);
+}
+
+fn generate_moves_into(board: &Board, color: Color, out: &mut MoveBuf, captures_only: bool) {
+    // Walk only the pieces of `color` through their occupancy bitboard.
+    let mut bb = board.occupancy(color);
+    while bb != 0 {
+        let from = bb.trailing_zeros() as u8;
+        bb &= bb - 1;
+        let Some(piece) = board.squares[from as usize] else { continue };
+        match piece.kind {
+            PieceType::Pawn => push_pawn_moves(board, from, out, captures_only),
+            PieceType::Knight => push_stepping_moves(board, from, &KNIGHT_OFFSETS, out, captures_only),
+            PieceType::Bishop => push_sliding_moves(board, from, &BISHOP_DIRS, out, captures_only),
+            PieceType::Rook => push_sliding_moves(board, from, &ROOK_DIRS, out, captures_only),
+            PieceType::Queen => {
+                push_sliding_moves(board, from, &BISHOP_DIRS, out, captures_only);
+                push_sliding_moves(board, from, &ROOK_DIRS, out, captures_only);
+            }
+            PieceType::King => push_stepping_moves(board, from, &KING_OFFSETS, out, captures_only),
+        }
+    }
+    if !captures_only {
+        push_castling_moves(board, color, out);
+    }
+}
+
 /// All pseudo-legal moves for the side to move (does not yet exclude moves
 /// that leave the mover's own king in check).
 pub fn generate_pseudo_legal_moves(board: &Board) -> Vec<Move> {
@@ -267,41 +354,26 @@ pub fn generate_pseudo_legal_moves(board: &Board) -> Vec<Move> {
 /// All pseudo-legal moves for `color` (used by mobility evaluation without
 /// cloning the board to flip the side to move).
 pub fn generate_pseudo_legal_moves_for(board: &Board, color: Color) -> Vec<Move> {
-    let mut moves = Vec::with_capacity(48);
-    for from in 0..64u8 {
-        let Some(piece) = board.squares[from as usize] else { continue };
-        if piece.color != color {
-            continue;
-        }
-        match piece.kind {
-            PieceType::Pawn => push_pawn_moves(board, from, &mut moves),
-            PieceType::Knight => push_stepping_moves(board, from, &KNIGHT_OFFSETS, &mut moves),
-            PieceType::Bishop => push_sliding_moves(board, from, &BISHOP_DIRS, &mut moves),
-            PieceType::Rook => push_sliding_moves(board, from, &ROOK_DIRS, &mut moves),
-            PieceType::Queen => {
-                push_sliding_moves(board, from, &BISHOP_DIRS, &mut moves);
-                push_sliding_moves(board, from, &ROOK_DIRS, &mut moves);
-            }
-            PieceType::King => push_stepping_moves(board, from, &KING_OFFSETS, &mut moves),
-        }
-    }
-    push_castling_moves(board, color, &mut moves);
-    moves
+    let mut buf = MoveBuf::new();
+    generate_pseudo_legal_moves_into(board, color, &mut buf);
+    buf.as_slice().to_vec()
 }
 
 /// All fully legal moves for the side to move.
 pub fn generate_legal_moves(board: &Board) -> Vec<Move> {
     let color = board.side_to_move;
     let mut scratch = board.clone();
-    generate_pseudo_legal_moves(board)
-        .into_iter()
-        .filter(|mv| {
-            let undo = scratch.make_move(*mv);
-            let legal = !in_check(&scratch, color);
-            scratch.unmake_move(undo);
-            legal
-        })
-        .collect()
+    let mut buf = MoveBuf::new();
+    generate_pseudo_legal_moves_into(board, color, &mut buf);
+    let mut legal = Vec::with_capacity(buf.len());
+    for &mv in buf.as_slice() {
+        let undo = scratch.make_move(mv);
+        if !in_check(&scratch, color) {
+            legal.push(mv);
+        }
+        scratch.unmake_move(undo);
+    }
+    legal
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

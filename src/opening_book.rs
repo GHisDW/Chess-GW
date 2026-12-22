@@ -119,4 +119,21 @@ pub const BOOK_LINES: &[(&str, &[&str])] = &[
     // --- 1. Nf3 ---
     ("Reti Opening", &["g1f3", "d7d5", "c2c4", "e7e6", "g2g3", "g8f6", "f1g2", "f8e7"]),
     ("King's Indian Attack", &["g1f3", "g8f6", "g2g3", "g7g6", "f1g2", "f8g7", "e1g1", "d7d5"]),
+    // --- Deeper main lines (20 plies) so the engine does not leave theory early ---
+    ("Ruy Lopez Closed", &["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1", "b7b5", "a4b3", "d7d6", "c2c3", "e8g8", "h2h3", "c8b7", "d2d4", "f8e8"]),
+    ("Italian Pianissimo", &["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5", "c2c3", "g8f6", "d2d3", "d7d6", "e1g1", "e8g8", "f1e1", "a7a6", "c4b3", "c5a7", "b1d2", "c6e7", "d2f1", "e7g6"]),
+    ("Sicilian Najdorf English Attack", &["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6", "c1e3", "e7e5", "d4b3", "c8e6", "f2f3", "f8e7", "d1d2", "e8g8", "e1c1", "b8d7"]),
+    ("Sicilian Dragon Yugoslav", &["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "g7g6", "c1e3", "f8g7", "f2f3", "e8g8", "d1d2", "b8c6", "f1c4", "c8d7", "e1c1", "d8a5"]),
+    ("French Advance", &["e2e4", "e7e6", "d2d4", "d7d5", "e4e5", "c7c5", "c2c3", "b8c6", "g1f3", "d8b6", "a2a3", "c8d7", "b2b4", "c5d4", "c3d4", "g8e7"]),
+    ("Caro-Kann Advance", &["e2e4", "c7c6", "d2d4", "d7d5", "e4e5", "c8f5", "g1f3", "e7e6", "f1e2", "g8e7", "e1g1", "c6c5", "c2c3", "b8c6", "c1e3", "d8b6"]),
+    ("QGD Orthodox", &["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6", "c1g5", "f8e7", "e2e3", "e8g8", "g1f3", "h7h6", "g5h4", "b7b6", "c4d5", "e6d5", "f1d3", "c8b7", "e1g1", "b8d7"]),
+    ("Slav Main", &["d2d4", "d7d5", "c2c4", "c7c6", "g1f3", "g8f6", "b1c3", "d5c4", "a2a4", "c8f5", "e2e3", "e7e6", "f1c4", "f8b4", "e1g1", "e8g8", "d1e2", "b8d7", "e3e4", "f5g6"]),
+    ("Nimzo Rubinstein", &["d2d4", "g8f6", "c2c4", "e7e6", "b1c3", "f8b4", "e2e3", "e8g8", "f1d3", "d7d5", "g1f3", "c7c5", "e1g1", "b8c6", "a2a3", "b4c3", "b2c3", "d5c4", "d3c4", "d8c7"]),
+    ("King's Indian Classical", &["d2d4", "g8f6", "c2c4", "g7g6", "b1c3", "f8g7", "e2e4", "d7d6", "g1f3", "e8g8", "f1e2", "e7e5", "e1g1", "b8c6", "d4d5", "c6e7", "f3e1", "f6d7", "e1d3", "f7f5"]),
+    ("Catalan Main", &["d2d4", "g8f6", "c2c4", "e7e6", "g2g3", "d7d5", "f1g2", "f8e7", "g1f3", "e8g8", "e1g1", "d5c4", "d1c2", "a7a6", "c2c4", "b7b5"]),
+    ("London Main", &["d2d4", "d7d5", "c1f4", "g8f6", "e2e3", "c7c5", "c2c3", "b8c6", "b1d2", "e7e6", "g1f3", "f8d6", "f4g3", "e8g8", "f1d3", "b7b6"]),
+    ("Benoni Main", &["d2d4", "g8f6", "c2c4", "c7c5", "d4d5", "e7e6", "b1c3", "e6d5", "c4d5", "d7d6", "e2e4", "g7g6", "g1f3", "f8g7", "f1e2", "e8g8", "e1g1", "c8g4"]),
+    ("Grunfeld Exchange", &["d2d4", "g8f6", "c2c4", "g7g6", "b1c3", "d7d5", "c4d5", "f6d5", "e2e4", "d5c3", "b2c3", "f8g7", "g1f3", "c7c5", "c1e3", "d8a5", "d1d2", "e8g8", "f1e2", "c5d4"]),
+    ("English Four Knights", &["c2c4", "e7e5", "b1c3", "g8f6", "g1f3", "b8c6", "g2g3", "f8b4", "f1g2", "e8g8", "e1g1", "b4e7", "d2d4", "e5d4", "f3d4", "c6d4", "d1d4", "d7d6"]),
+    ("Scandinavian Main", &["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5a5", "d2d4", "g8f6", "g1f3", "c8g4", "c1e3", "b8c6", "f1e2", "c6b4", "e1g1", "g4f3", "e2f3", "e7e6"]),
 ];

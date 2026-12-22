@@ -54,7 +54,7 @@ pub fn run() {
         learning.len()
     );
 
-    println!("id name ChessGW 0.3.0");
+    println!("id name ChessGW 0.6.0");
     println!("id author ChessGW Project");
     println!("option name OwnBook type check default true");
     println!("option name MultiPV type spin default 5 min 1 max 5");
@@ -72,7 +72,7 @@ pub fn run() {
         let mut parts = line.split_whitespace();
         match parts.next() {
             Some("uci") => {
-                println!("id name ChessGW 0.3.0");
+                println!("id name ChessGW 0.6.0");
                 println!("id author ChessGW Project");
                 println!("option name OwnBook type check default true");
                 println!("option name MultiPV type spin default 5 min 1 max 5");

@@ -26,6 +26,8 @@
 
 use crate::chess::board::Board;
 use crate::chess::types::*;
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 static EVAL_PARAMS: OnceLock<RwLock<EvalParams>> = OnceLock::new();
@@ -34,8 +36,11 @@ fn eval_params() -> &'static RwLock<EvalParams> {
     EVAL_PARAMS.get_or_init(|| RwLock::new(EvalParams::default()))
 }
 
+static EVAL_GENERATION: AtomicU64 = AtomicU64::new(1);
+
 pub fn set_params(params: EvalParams) {
     *eval_params().write().unwrap() = params;
+    EVAL_GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 pub fn params_snapshot() -> EvalParams {
@@ -381,13 +386,6 @@ fn pst_index(color: Color, square: Square) -> usize {
     }
 }
 
-fn colors_index(color: Color) -> usize {
-    match color {
-        Color::White => 0,
-        Color::Black => 1,
-    }
-}
-
 fn color_at(index: usize) -> Color {
     if index == 0 {
         Color::White
@@ -534,46 +532,56 @@ struct Analysis {
     plan_black: Plan,
 }
 
-fn analyze(board: &Board, p: &EvalParams) -> Analysis {
+fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
     let mut mg = [0i32; 2];
     let mut eg = [0i32; 2];
     let mut mat = [0i32; 2];
     let mut king: [Option<Square>; 2] = [None; 2];
-    let mut pawns: [Vec<Square>; 2] = [Vec::new(), Vec::new()];
+    // Fixed-size storage keeps evaluation allocation-free at every leaf.
+    let mut pawns = [[0u8; 64]; 2];
+    let mut pawn_count = [0usize; 2];
     let mut pawn_files = [[0i32; 8]; 2];
     let mut bishops = [0i32; 2];
     let mut knights = [0i32; 2];
-    let mut rooks: [Vec<Square>; 2] = [Vec::new(), Vec::new()];
+    let mut rooks = [[0u8; 64]; 2];
+    let mut rook_count = [0usize; 2];
     let mut phase = 0i32;
 
-    for s in 0..64u8 {
-        let Some(piece) = board.squares[s as usize] else { continue };
-        let ci = colors_index(piece.color);
-        let kind = piece.kind;
-        let ki = kind.index();
-        let idx = pst_index(piece.color, s);
-        mg[ci] += p.mg_value[ki] + p.mg_pst[ki][idx];
-        eg[ci] += p.eg_value[ki] + p.eg_pst[ki][idx];
-        mat[ci] += p.eg_value[ki];
-        match kind {
-            PieceType::King => king[ci] = Some(s),
-            PieceType::Pawn => {
-                pawns[ci].push(s);
-                pawn_files[ci][file_of(s) as usize] += 1;
+    // Walk only occupied squares through the color occupancy bitboards.
+    for ci in 0..2 {
+        let mut bb = board.occupancy(color_at(ci));
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
+            let Some(piece) = board.squares[s as usize] else { continue };
+            let kind = piece.kind;
+            let ki = kind.index();
+            let idx = pst_index(piece.color, s);
+            mg[ci] += p.mg_value[ki] + p.mg_pst[ki][idx];
+            eg[ci] += p.eg_value[ki] + p.eg_pst[ki][idx];
+            mat[ci] += p.eg_value[ki];
+            match kind {
+                PieceType::King => king[ci] = Some(s),
+                PieceType::Pawn => {
+                    pawns[ci][pawn_count[ci]] = s;
+                    pawn_count[ci] += 1;
+                    pawn_files[ci][file_of(s) as usize] += 1;
+                }
+                PieceType::Knight => {
+                    knights[ci] += 1;
+                    phase += 1;
+                }
+                PieceType::Bishop => {
+                    bishops[ci] += 1;
+                    phase += 1;
+                }
+                PieceType::Rook => {
+                    rooks[ci][rook_count[ci]] = s;
+                    rook_count[ci] += 1;
+                    phase += 2;
+                }
+                PieceType::Queen => phase += 4,
             }
-            PieceType::Knight => {
-                knights[ci] += 1;
-                phase += 1;
-            }
-            PieceType::Bishop => {
-                bishops[ci] += 1;
-                phase += 1;
-            }
-            PieceType::Rook => {
-                rooks[ci].push(s);
-                phase += 2;
-            }
-            PieceType::Queen => phase += 4,
         }
     }
 
@@ -590,7 +598,8 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
                 eg[ci] += p.doubled_eg * extra;
             }
         }
-        for &s in &pawns[ci] {
+        for pi in 0..pawn_count[ci] {
+            let s = pawns[ci][pi];
             let f = file_of(s) as i32;
             let left = f > 0 && pawn_files[ci][(f - 1) as usize] > 0;
             let right = f < 7 && pawn_files[ci][(f + 1) as usize] > 0;
@@ -599,7 +608,7 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
                 eg[ci] += p.isolated_eg;
             }
             let r = rank_of(s) as i32;
-            let blocked = pawns[eci].iter().any(|&s2| {
+            let blocked = pawns[eci][..pawn_count[eci]].iter().any(|&s2| {
                 let f2 = file_of(s2) as i32;
                 let r2 = rank_of(s2) as i32;
                 if (f2 - f).abs() > 1 {
@@ -618,7 +627,8 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
                 eg[ci] += p.passed_eg[adv];
             }
         }
-        for &s in &rooks[ci] {
+        for ri in 0..rook_count[ci] {
+            let s = rooks[ci][ri];
             let f = file_of(s) as usize;
             if pawn_files[ci][f] == 0 {
                 if pawn_files[eci][f] == 0 {
@@ -636,12 +646,20 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
         }
     }
 
-    // Attack pressure and dynamic plans.
-    let attack_w = attack_pressure(board, Color::White, king[1]);
-    let attack_b = attack_pressure(board, Color::Black, king[0]);
+    // Attack pressure and dynamic plans. Attack pressure is expensive, so a
+    // normal search evaluation skips it when the attack/shield weights are 0.
+    let want_attacks = need_plan || p.attack_weight != 0;
+    let (attack_w, attack_b) = if want_attacks {
+        (attack_pressure(board, Color::White, king[1]), attack_pressure(board, Color::Black, king[0]))
+    } else {
+        (0, 0)
+    };
     let mat_adv_w = mat[0] - mat[1];
-    let plan_white = plan_for(mat_adv_w, attack_w, attack_b);
-    let plan_black = plan_for(-mat_adv_w, attack_b, attack_w);
+    let (plan_white, plan_black) = if want_attacks {
+        (plan_for(mat_adv_w, attack_w, attack_b), plan_for(-mat_adv_w, attack_b, attack_w))
+    } else {
+        (Plan::Balanced, Plan::Balanced)
+    };
 
     let attack_pct = |plan: Plan| match plan {
         Plan::Offensive => 120,
@@ -654,14 +672,20 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
         Plan::Defensive => 130,
     };
 
-    let shield_w = king_shield(board, Color::White, king[0]) * p.king_shield_per_pawn * shield_pct(plan_white) / 100;
-    let shield_b = king_shield(board, Color::Black, king[1]) * p.king_shield_per_pawn * shield_pct(plan_black) / 100;
+    let (shield_w, shield_b) = if p.king_shield_per_pawn != 0 {
+        (
+            king_shield(board, Color::White, king[0]) * p.king_shield_per_pawn * shield_pct(plan_white) / 100,
+            king_shield(board, Color::Black, king[1]) * p.king_shield_per_pawn * shield_pct(plan_black) / 100,
+        )
+    } else {
+        (0, 0)
+    };
     let attack_score_w = attack_w * p.attack_weight * attack_pct(plan_white) / 100;
     let attack_score_b = attack_b * p.attack_weight * attack_pct(plan_black) / 100;
 
     // Dead-draw guard: no pawns and at most one minor piece per side.
-    let dead_draw = pawns[0].is_empty()
-        && pawns[1].is_empty()
+    let dead_draw = pawn_count[0] == 0
+        && pawn_count[1] == 0
         && bishops[0] + knights[0] <= 1
         && bishops[1] + knights[1] <= 1;
 
@@ -678,25 +702,60 @@ fn analyze(board: &Board, p: &EvalParams) -> Analysis {
 /// Full static evaluation from White's perspective, in centipawns (no tempo).
 pub fn evaluate_white_perspective(board: &Board) -> i32 {
     let p = eval_params().read().unwrap();
-    analyze(board, &p).score_white
+    analyze(board, &p, false).score_white
+}
+
+const EVAL_CACHE_SIZE: usize = 1 << 17;
+
+/// Small per-thread cache of static scores. Leaf positions repeat a lot
+/// through different move orders, so this avoids most repeated evaluation
+/// work. A direct-mapped slot holds (hash, score); the generation counter
+/// clears the cache when the tunable parameters change.
+struct EvalCache {
+    generation: u64,
+    keys: Vec<u64>,
+    values: Vec<i32>,
+}
+
+thread_local! {
+    static EVAL_CACHE: RefCell<EvalCache> = RefCell::new(EvalCache {
+        generation: 0,
+        keys: vec![0; EVAL_CACHE_SIZE],
+        values: vec![0; EVAL_CACHE_SIZE],
+    });
 }
 
 /// Evaluation from the perspective of the side to move, as negamax expects.
 /// Includes the tempo bonus for the side to move.
 pub fn evaluate(board: &Board) -> i32 {
-    let p = eval_params().read().unwrap();
-    let a = analyze(board, &p);
-    let stm = match board.side_to_move {
-        Color::White => a.score_white,
-        Color::Black => -a.score_white,
-    };
-    stm + p.tempo
+    let generation = EVAL_GENERATION.load(Ordering::Relaxed);
+    EVAL_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.generation != generation {
+            cache.keys.fill(0);
+            cache.generation = generation;
+        }
+        let idx = (board.hash as usize) & (EVAL_CACHE_SIZE - 1);
+        if board.hash != 0 && cache.keys[idx] == board.hash {
+            return cache.values[idx];
+        }
+        let p = eval_params().read().unwrap();
+        let a = analyze(board, &p, false);
+        let stm = match board.side_to_move {
+            Color::White => a.score_white,
+            Color::Black => -a.score_white,
+        };
+        let score = stm + p.tempo;
+        cache.keys[idx] = board.hash;
+        cache.values[idx] = score;
+        score
+    })
 }
 
 /// Plan for the side to move in this position.
 pub fn choose_plan(board: &Board) -> Plan {
     let p = eval_params().read().unwrap();
-    let a = analyze(board, &p);
+    let a = analyze(board, &p, true);
     match board.side_to_move {
         Color::White => a.plan_white,
         Color::Black => a.plan_black,

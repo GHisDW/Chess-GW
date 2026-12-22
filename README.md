@@ -49,8 +49,15 @@ If the engine is missing, the launch screen shows "not built — run npm run bui
 | Engine vs Engine | ChessGW | ChessGW | Self-play. Pause/Resume and a move delay slider let you follow the game live. |
 | ChessGW vs ChessVox | ChessGW | ChessVox (Stockfish) | Needs internet. Uses the public ChessVox API (https://chessvox.com/developers), no API key. |
 
-- **Search depth** (1–8 ply, default 6) applies to ChessGW in every mode. ChessVox is
-  queried at depth 10. Higher depth = stronger but slower.
+- **Search depth** (1–8 ply, default 6) applies to ChessGW in the two-player
+  modes. In **ChessGW vs ChessVox** the engine switches to match mode by itself:
+  one line (MultiPV 1), best opening-book move, depth up to 12 and a 12 s budget
+  per move. ChessVox is queried at depth 10. Higher depth = stronger but slower.
+- **Coach Gambit (mascot):** the game screen has a small pawn coach. After every
+  move it says what was played and why (short predefined sentences filled from
+  the board), warns about threats, says "I see what you are doing" on opponent
+  moves, and shows extra notes under the speech bubble. The coach is offline
+  and uses `electron-app/coach.js`; it needs no network and no AI service.
 - **ChessVox pacing:** the public API has a rate limit, so bot requests are
   spaced about 3 seconds apart. On HTTP 429 the app waits and retries a few
   times before showing an error.
@@ -148,9 +155,18 @@ Chess-GW/
 - **Engine strength is modest but clearly higher than 0.2.0.** In 72
   head-to-head games at fixed depth (4 and 5 ply, book off, learning off) the
   0.3.0 engine scored 70.1% against the 0.2.0 engine, about +150 Elo
-  (`matches/h2h/`). It is still far below hosted Stockfish (ChessVox). It is
-  single-threaded with no neural network. Aspiration windows and clock-based
-  time management are still missing; see `docs/ENGINE_STRENGTHENING.md`.
+  (`matches/h2h/`). The 0.4.0 work made the evaluation faster, added aspiration
+  windows, a countermove heuristic and deeper book lines, and added match mode
+  for the ChessVox game. 0.5.0 is faster (cached king squares and an
+  allocation-free evaluation: depth 13 from the start position in 5.2 s
+  instead of 6.3 s, same nodes and score). 0.6.0 is much faster: no heap
+  allocation in the search tree, occupancy bitboards, an evaluation cache and
+  stronger pruning; depth 15 with MultiPV 3 takes about 1.5-4.6 s on the test
+  positions (it took hours before). It is still below hosted Stockfish
+  (ChessVox): the best result so far is a draw as White, not a checkmate win.
+  It is single-threaded with no neural network; see
+  `docs/ENGINE_STRENGTHENING.md`, `matches/analysis-round4/REPORT_ROUND4.md`
+  and `matches/analysis-round5/REPORT_ROUND5.md`.
 - **ChessVox needs internet** and is rate-limited. Bot moves are paced about
   3 seconds apart; heavy use can still get HTTP 429 responses (the app retries,
   then reports the error).
@@ -175,7 +191,9 @@ python3 matches/head2head.py --a /path/to/old-engine --b Chess-GW/target/release
 ```
 
 Each opening is played twice with colours swapped; OwnBook and Learning are
-off. The script prints wins/draws/losses and the Elo difference for A.
+off. The script prints wins/draws/losses and the Elo difference for A. Add
+`--movetime 100 --depth 64` to compare two engines at equal time per move
+instead of equal depth.
 
 ## Training subsystem (optional)
 

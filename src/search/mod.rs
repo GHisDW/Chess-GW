@@ -14,7 +14,7 @@
 //! multi-threading.
 
 use crate::chess::board::{Board, NullUndo};
-use crate::chess::movegen::{generate_legal_moves, generate_pseudo_legal_moves, in_check};
+use crate::chess::movegen::{generate_captures_into, generate_legal_moves, generate_pseudo_legal_moves_into, in_check, MoveBuf, MAX_MOVES};
 use crate::chess::types::*;
 use crate::evaluation::{choose_plan, evaluate, Plan};
 use std::time::{Duration, Instant};
@@ -48,14 +48,19 @@ impl Default for TTEntry {
     }
 }
 
+const PLACEHOLDER_MOVE: Move = Move { from: 0, to: 0, flag: MoveFlag::Quiet };
+
 pub struct TranspositionTable {
     entries: Vec<TTEntry>,
+    mask: usize,
     age: u8,
 }
 
 impl TranspositionTable {
     pub fn with_capacity_entries(max_entries: usize) -> Self {
-        TranspositionTable { entries: vec![TTEntry::default(); max_entries.max(1)], age: 0 }
+        // Round to a power of two so probing uses a mask instead of a division.
+        let cap = max_entries.max(1).next_power_of_two();
+        TranspositionTable { entries: vec![TTEntry::default(); cap], mask: cap - 1, age: 0 }
     }
 
     pub fn clear(&mut self) {
@@ -80,8 +85,9 @@ impl TranspositionTable {
         }
     }
 
+    #[inline]
     fn probe(&self, hash: u64) -> Option<TTEntry> {
-        let e = self.entries[(hash as usize) % self.entries.len()];
+        let e = self.entries[(hash as usize) & self.mask];
         // A full key check prevents wrong scores from hash collisions.
         if e.occupied && e.key == hash {
             Some(e)
@@ -91,7 +97,7 @@ impl TranspositionTable {
     }
 
     fn store(&mut self, hash: u64, depth: u32, score: i32, bound: Bound, mv: Option<Move>) {
-        let idx = (hash as usize) % self.entries.len();
+        let idx = (hash as usize) & self.mask;
         let entry = &mut self.entries[idx];
         let replace = !entry.occupied
             || entry.key == hash
@@ -176,6 +182,8 @@ pub struct Searcher<'a> {
     stop: bool,
     killers: [[Option<Move>; 2]; MAX_PLY],
     history: [[i32; 64]; 64],
+    /// Reply that recently refuted a move (indexed by the opponent's move).
+    countermoves: [[Option<Move>; 64]; 64],
     path: Vec<u64>,
     pv: [[Option<Move>; MAX_PLY]; MAX_PLY],
     pv_len: [usize; MAX_PLY],
@@ -204,6 +212,7 @@ impl<'a> Searcher<'a> {
             stop: false,
             killers: [[None; 2]; MAX_PLY],
             history: [[0; 64]; 64],
+            countermoves: [[None; 64]; 64],
             path: Vec::new(),
             pv: [[None; MAX_PLY]; MAX_PLY],
             pv_len: [0; MAX_PLY],
@@ -222,6 +231,7 @@ impl<'a> Searcher<'a> {
         self.stop = false;
         self.killers = [[None; 2]; MAX_PLY];
         self.history = [[0; 64]; 64];
+        self.countermoves = [[None; 64]; 64];
         self.path.clear();
         for h in &opts.history {
             self.path.push(*h);
@@ -371,8 +381,107 @@ impl<'a> Searcher<'a> {
         opts.root_bonus.iter().find(|(m, _)| *m == mv).map(|(_, b)| *b).unwrap_or(0)
     }
 
+    /// One pass of the root loop: search every allowed move with [alpha, beta]
+    /// and return the best one.
+    #[allow(clippy::too_many_arguments)]
+    fn root_search_once(
+        &mut self,
+        board: &Board,
+        depth: u32,
+        root_moves: &[Move],
+        excluded: &[Move],
+        opts: &SearchOptions,
+        prev_scores: &[(Move, i32)],
+        order_by_prev: bool,
+        alpha_in: i32,
+        beta_in: i32,
+    ) -> Option<RootLine> {
+        let mut scratch = board.clone();
+        let mut moves: Vec<Move> = root_moves.iter().copied().filter(|m| !excluded.contains(m)).collect();
+        if moves.is_empty() {
+            return None;
+        }
+        if order_by_prev && !prev_scores.is_empty() {
+            moves.sort_by_key(|m| {
+                std::cmp::Reverse(prev_scores.iter().find(|(pm, _)| pm == m).map(|(_, s)| *s).unwrap_or(i32::MIN))
+            });
+        } else {
+            let tt_move = self.tt.probe(board.hash).and_then(|e| e.best_move);
+            order_moves(&scratch, &mut moves, tt_move, self.killers[0], None, &self.history);
+        }
+
+        let mut alpha = alpha_in;
+        let beta = beta_in;
+        let mut best_score = -INFINITY;
+        let mut best_mv: Option<Move> = None;
+        let mut best_pv: Vec<Move> = Vec::new();
+        let mut first = true;
+
+        for mv in moves {
+            let bonus = self.bonus_for(mv, opts);
+            let undo = scratch.make_move(mv);
+            let child_hash = scratch.hash;
+            let repeated = self.path.contains(&child_hash);
+            self.path.push(child_hash);
+            let raw_score = if first {
+                -self.negamax(&mut scratch, depth.saturating_sub(1), -beta, -alpha, 1, true, Some(mv))
+            } else {
+                let reduced = -self.negamax(&mut scratch, depth.saturating_sub(1), -alpha - 1, -alpha, 1, true, Some(mv));
+                if reduced > alpha && !self.stop {
+                    -self.negamax(&mut scratch, depth.saturating_sub(1), -beta, -alpha, 1, true, Some(mv))
+                } else {
+                    reduced
+                }
+            };
+            // The child's PV is only valid when the move raised alpha
+            // (exact search) or when it was the first move (full window).
+            let improved = first || raw_score > alpha;
+            let mut child_pv: Vec<Move> = Vec::new();
+            if improved {
+                let child_len = self.pv_len[1];
+                for i in 0..child_len {
+                    if let Some(m) = self.pv[1][i] {
+                        child_pv.push(m);
+                    }
+                }
+            }
+            self.path.pop();
+            scratch.unmake_move(undo);
+
+            if self.stop && depth > 1 {
+                break;
+            }
+            let mut adjusted = raw_score + bonus;
+            if repeated {
+                // A repetition is a draw (score 0). We prefer a real
+                // continuation: treat the repeated move as slightly worse
+                // than a draw so the engine only takes it when all other
+                // moves are even worse.
+                adjusted = -30;
+            }
+            if adjusted > best_score {
+                best_score = adjusted;
+                best_mv = Some(mv);
+                let mut pv = vec![mv];
+                pv.extend(child_pv.iter().copied());
+                best_pv = pv;
+            }
+            if raw_score > alpha {
+                alpha = raw_score;
+            }
+            first = false;
+            if self.time_up() {
+                break;
+            }
+        }
+
+        best_mv.map(|mv| RootLine { mv, score: best_score, pv: best_pv })
+    }
+
     /// Multi-PV root search at one depth: repeat the root loop, excluding
     /// already-chosen moves, to get exact scores for the top K moves.
+    /// With one PV, an aspiration window around the previous score keeps
+    /// the deep search narrow; it is widened when the score leaves it.
     fn search_root_at_depth(
         &mut self,
         board: &Board,
@@ -384,92 +493,50 @@ impl<'a> Searcher<'a> {
     ) -> Vec<RootLine> {
         let mut chosen: Vec<RootLine> = Vec::new();
         let mut excluded: Vec<Move> = Vec::new();
-        let mut scratch = board.clone();
+        let order_by_prev = !prev_scores.is_empty();
 
         for pass in 0..k {
-            let mut moves: Vec<Move> = root_moves.iter().copied().filter(|m| !excluded.contains(m)).collect();
-            if moves.is_empty() {
-                break;
-            }
-            if pass == 0 && !prev_scores.is_empty() {
-                moves.sort_by_key(|m| {
-                    std::cmp::Reverse(prev_scores.iter().find(|(pm, _)| pm == m).map(|(_, s)| *s).unwrap_or(i32::MIN))
-                });
+            // Aspiration window: the previous iteration (pass 0) or the
+            // previous MultiPV line (later passes) predicts the score, so
+            // search a narrow window first and widen it only on a miss.
+            let center = if pass == 0 {
+                if k == 1 && !prev_scores.is_empty() && depth >= 3 { Some(prev_scores[0].1) } else { None }
             } else {
-                let tt_move = self.tt.probe(board.hash).and_then(|e| e.best_move);
-                order_moves(&scratch, &mut moves, tt_move, self.killers[0], &self.history);
-            }
-
-            let mut alpha = -INFINITY;
-            let beta = INFINITY;
-            let mut best_score = -INFINITY;
-            let mut best_mv: Option<Move> = None;
-            let mut best_pv: Vec<Move> = Vec::new();
-            let mut first = true;
-
-            for mv in moves {
-                let bonus = self.bonus_for(mv, opts);
-                let undo = scratch.make_move(mv);
-                let child_hash = scratch.hash;
-                let repeated = self.path.contains(&child_hash);
-                self.path.push(child_hash);
-                let raw_score = if first {
-                    -self.negamax(&mut scratch, depth.saturating_sub(1), -beta, -alpha, 1, true)
-                } else {
-                    let reduced = -self.negamax(&mut scratch, depth.saturating_sub(1), -alpha - 1, -alpha, 1, true);
-                    if reduced > alpha && !self.stop {
-                        -self.negamax(&mut scratch, depth.saturating_sub(1), -beta, -alpha, 1, true)
-                    } else {
-                        reduced
+                chosen.last().map(|l| l.score)
+            };
+            let line = if let Some(center) = center.filter(|_| depth >= 4) {
+                let center = center.clamp(-MATE_THRESHOLD + 1, MATE_THRESHOLD - 1);
+                let mut delta = 40i32;
+                loop {
+                    let lo = if delta >= MATE_THRESHOLD { -INFINITY } else { center - delta };
+                    let hi = if delta >= MATE_THRESHOLD { INFINITY } else { center + delta };
+                    let Some(line) = self.root_search_once(
+                        board, depth, root_moves, &excluded, opts, prev_scores, pass == 0 && order_by_prev, lo, hi,
+                    ) else {
+                        break None;
+                    };
+                    if self.stop {
+                        break Some(line);
                     }
-                };
-                // The child's PV is only valid when the move raised alpha
-                // (exact search) or when it was the first move (full window).
-                let improved = first || raw_score > alpha;
-                let mut child_pv: Vec<Move> = Vec::new();
-                if improved {
-                    let child_len = self.pv_len[1];
-                    for i in 0..child_len {
-                        if let Some(m) = self.pv[1][i] {
-                            child_pv.push(m);
-                        }
+                    let fail_low = line.score <= lo && lo > -INFINITY;
+                    let fail_high = line.score >= hi && hi < INFINITY;
+                    if !fail_low && !fail_high {
+                        break Some(line);
                     }
+                    delta = delta.saturating_mul(2);
                 }
-                self.path.pop();
-                scratch.unmake_move(undo);
-
-                if self.stop && depth > 1 {
-                    break;
-                }
-                let mut adjusted = raw_score + bonus;
-                if repeated {
-                    // A repetition is a draw (score 0). We prefer a real
-                    // continuation: treat the repeated move as slightly
-                    // worse than a draw so the engine only takes it when all
-                    // other moves are even worse.
-                    adjusted = -30;
-                }
-                if adjusted > best_score {
-                    best_score = adjusted;
-                    best_mv = Some(mv);
-                    let mut pv = vec![mv];
-                    pv.extend(child_pv.iter().copied());
-                    best_pv = pv;
-                }
-                if raw_score > alpha {
-                    alpha = raw_score;
-                }
-                first = false;
-                if self.time_up() {
-                    break;
-                }
-            }
-
-            if let Some(mv) = best_mv {
-                chosen.push(RootLine { mv, score: best_score, pv: best_pv });
-                excluded.push(mv);
             } else {
-                break;
+                self.root_search_once(
+                    board, depth, root_moves, &excluded, opts, prev_scores, pass == 0 && order_by_prev, -INFINITY, INFINITY,
+                )
+            };
+
+            match line {
+                Some(line) => {
+                    excluded.push(line.mv);
+                    chosen.push(line);
+                }
+                None => break,
             }
             if self.stop {
                 break;
@@ -478,7 +545,7 @@ impl<'a> Searcher<'a> {
         chosen
     }
 
-    fn negamax(&mut self, board: &mut Board, depth: u32, alpha: i32, beta: i32, ply: u32, allow_null: bool) -> i32 {
+    fn negamax(&mut self, board: &mut Board, depth: u32, alpha: i32, beta: i32, ply: u32, allow_null: bool, prev_move: Option<Move>) -> i32 {
         self.nodes += 1;
         if (ply as usize) < MAX_PLY {
             self.pv_len[ply as usize] = 0;
@@ -533,14 +600,20 @@ impl<'a> Searcher<'a> {
         // Static evaluation (side-to-move view), used by null-move pruning.
         let static_eval = if !in_chk { evaluate(board) } else { -INFINITY };
 
+        // Reverse futility pruning: at shallow depth a large static lead is
+        // enough to cut off.
+        if !in_chk && depth <= 5 && ply > 0 && beta < MATE_THRESHOLD && static_eval - 100 * depth as i32 >= beta {
+            return static_eval;
+        }
+
         // Null-move pruning: if passing the turn still beats beta, cut off.
-        if allow_null && !in_chk && depth >= 3 && ply > 0 && beta < MATE_THRESHOLD && has_non_pawn_material(board, board.side_to_move) {
+        if allow_null && !in_chk && depth >= 2 && ply > 0 && beta < MATE_THRESHOLD && has_non_pawn_material(board, board.side_to_move) {
             if static_eval >= beta {
-                let reduction = 2 + depth / 6;
+                let reduction = if depth >= 6 { 4 + depth / 5 } else { 2 + depth / 4 };
                 let null_depth = depth.saturating_sub(1).saturating_sub(reduction);
                 self.path.push(0); // null move placeholder; do not treat as repetition
                 let undo: NullUndo = board.make_null_move();
-                let score = -self.negamax(board, null_depth, -beta, -beta + 1, ply + 1, false);
+                let score = -self.negamax(board, null_depth, -beta, -beta + 1, ply + 1, false, None);
                 board.unmake_null_move(undo);
                 self.path.pop();
                 if self.stop {
@@ -552,25 +625,35 @@ impl<'a> Searcher<'a> {
             }
         }
 
-        let mut moves = generate_pseudo_legal_moves(board);
+        let mut move_buf = MoveBuf::new();
+        generate_pseudo_legal_moves_into(board, board.side_to_move, &mut move_buf);
+        let moves = move_buf.as_mut_slice();
         if moves.is_empty() {
             return if in_chk { -(MATE_SCORE - ply as i32) } else { 0 };
         }
         let killers = if (ply as usize) < MAX_PLY { self.killers[ply as usize] } else { [None; 2] };
-        order_moves(board, &mut moves, tt_move, killers, &self.history);
+        let counter = prev_move.and_then(|pm| self.countermoves[pm.from as usize][pm.to as usize]);
+        order_moves(board, moves, tt_move, killers, counter, &self.history);
 
         let us = board.side_to_move;
         let mut best_score = -INFINITY;
         let mut best_move = moves[0];
         let mut local_alpha = alpha;
-        let mut quiets_tried: Vec<Move> = Vec::new();
+        let mut quiets_tried = [PLACEHOLDER_MOVE; 64];
+        let mut quiet_count = 0usize;
         let mut any_legal = false;
         // Number of legal moves already searched at this node (pseudo-legal
         // lists can start with illegal moves from pinned pieces).
         let mut searched_legal = 0usize;
+        // Futility: when the static score is far below alpha at a shallow
+        // node, quiet moves cannot raise alpha, so skip them.
+        let futile = !in_chk && depth <= 4 && static_eval + 120 * depth as i32 <= alpha;
 
         for &mv in moves.iter() {
             let is_quiet = !mv.is_capture() && mv.promotion().is_none();
+            if is_quiet && i_skip(&mut searched_legal, &mut any_legal, futile, depth, !in_chk) {
+                continue;
+            }
             let undo = board.make_move(mv);
             if in_check(board, us) {
                 // Illegal: leaves our own king in check.
@@ -586,36 +669,26 @@ impl<'a> Searcher<'a> {
             self.path.push(child_hash);
             let mut score;
             if i == 0 {
-                score = -self.negamax(board, depth - 1, -beta, -local_alpha, ply + 1, true);
+                score = -self.negamax(board, depth - 1, -beta, -local_alpha, ply + 1, true, Some(mv));
             } else {
                 let mut reduction = 0u32;
-                if depth >= 3 && i >= 3 && is_quiet && !in_chk {
-                    let child_in_check = in_check(board, board.side_to_move);
-                    if !child_in_check {
-                        reduction = 1;
-                        if i >= 8 && depth >= 5 {
-                            reduction += 1;
-                        }
-                        if i >= 16 && depth >= 7 {
-                            reduction += 1;
-                        }
-                        reduction = reduction.min(depth.saturating_sub(2));
-                    }
+                if depth >= 3 && i >= 2 && is_quiet && !in_chk {
+                    // No extra check scan here: a reduced move that turns out
+                    // good is re-searched at full depth below.
+                    let d = depth as f32;
+                    let idx = i as f32;
+                    reduction = (0.9 + d.ln() * idx.ln() / 1.6) as u32;
+                    reduction = reduction.clamp(1, depth.saturating_sub(1));
+                } else if depth == 2 && i >= 5 && is_quiet && !in_chk {
+                    reduction = 1;
                 }
-                score = -self.negamax(board, depth - 1 - reduction, -local_alpha - 1, -local_alpha, ply + 1, true);
+                score = -self.negamax(board, depth - 1 - reduction, -local_alpha - 1, -local_alpha, ply + 1, true, Some(mv));
                 if score > local_alpha && !self.stop {
-                    score = -self.negamax(board, depth - 1, -beta, -local_alpha, ply + 1, true);
+                    score = -self.negamax(board, depth - 1, -beta, -local_alpha, ply + 1, true, Some(mv));
                 }
             }
             if repeated && score > 0 {
                 score = 0;
-            }
-            let child_len = self.pv_len[(ply + 1) as usize];
-            let mut child_pv: Vec<Move> = Vec::with_capacity(child_len);
-            for j in 0..child_len {
-                if let Some(m) = self.pv[(ply + 1) as usize][j] {
-                    child_pv.push(m);
-                }
             }
             self.path.pop();
             board.unmake_move(undo);
@@ -632,9 +705,15 @@ impl<'a> Searcher<'a> {
                 let p = ply as usize;
                 self.pv[p][0] = Some(mv);
                 let mut n = 1;
-                for m in child_pv.into_iter().take(MAX_PLY - 1) {
-                    self.pv[p][n] = Some(m);
-                    n += 1;
+                let child_base = (ply + 1) as usize;
+                let child_len = self.pv_len[child_base];
+                for j in 0..child_len {
+                    if let Some(m) = self.pv[child_base][j] {
+                        if n < MAX_PLY {
+                            self.pv[p][n] = Some(m);
+                            n += 1;
+                        }
+                    }
                 }
                 for cell in self.pv[p][n..].iter_mut() {
                     *cell = None;
@@ -643,13 +722,16 @@ impl<'a> Searcher<'a> {
             }
             if local_alpha >= beta {
                 if is_quiet {
+                    if let Some(pm) = prev_move {
+                        self.countermoves[pm.from as usize][pm.to as usize] = Some(mv);
+                    }
                     self.store_killer(ply as usize, mv);
                     let b = (depth as i32) * (depth as i32);
                     {
                         let h = &mut self.history[mv.from as usize][mv.to as usize];
                         *h = (*h + b).min(100_000);
                     }
-                    for q in &quiets_tried {
+                    for q in &quiets_tried[..quiet_count] {
                         if *q != mv {
                             let h = &mut self.history[q.from as usize][q.to as usize];
                             *h = (*h - b).max(-100_000);
@@ -658,8 +740,9 @@ impl<'a> Searcher<'a> {
                 }
                 break;
             }
-            if is_quiet {
-                quiets_tried.push(mv);
+            if is_quiet && quiet_count < quiets_tried.len() {
+                quiets_tried[quiet_count] = mv;
+                quiet_count += 1;
             }
         }
 
@@ -734,19 +817,23 @@ impl<'a> Searcher<'a> {
             best_score = -INFINITY;
         }
 
-        let mut moves: Vec<Move> = generate_pseudo_legal_moves(board);
+        let mut move_buf = MoveBuf::new();
         if in_chk {
-            if moves.is_empty() {
+            generate_pseudo_legal_moves_into(board, board.side_to_move, &mut move_buf);
+            if move_buf.len() == 0 {
                 return -(MATE_SCORE - ply as i32);
             }
         } else {
+            // Captures and promotions only, with delta pruning.
+            generate_captures_into(board, board.side_to_move, &mut move_buf);
             let delta = 200;
             let squares = board.squares;
-            moves.retain(|m| {
+            let mut kept = MoveBuf::new();
+            for &m in move_buf.as_slice() {
                 let is_cap = m.is_capture();
                 let is_promo = m.promotion().is_some();
                 if !is_cap && !is_promo {
-                    return false;
+                    continue;
                 }
                 if is_cap && !is_promo {
                     let victim = if m.flag == MoveFlag::EnPassantCapture {
@@ -755,39 +842,40 @@ impl<'a> Searcher<'a> {
                         squares[m.to as usize].map(|p| piece_value(p.kind)).unwrap_or(0)
                     };
                     if best_score + victim + delta < alpha {
-                        return false;
+                        continue;
                     }
                 }
-                true
-            });
-            if moves.is_empty() {
+                kept.push(m);
+            }
+            if kept.len() == 0 {
                 return best_score;
             }
+            move_buf = kept;
         }
-
-        let mut scored: Vec<(i32, i32, Move)> = moves
-            .iter()
-            .map(|&m| {
-                let s = see(board, m);
-                let key = if m.is_capture() {
-                    let victim = if m.flag == MoveFlag::EnPassantCapture {
-                        100
-                    } else {
-                        board.squares[m.to as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0)
-                    };
-                    let attacker = board.squares[m.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
-                    victim * 10 - attacker
+        let moves = move_buf.as_mut_slice();
+        let n = moves.len().min(MAX_MOVES);
+        let mut scored = [(0i32, 0i32, PLACEHOLDER_MOVE); MAX_MOVES];
+        for (i, &m) in moves.iter().enumerate().take(n) {
+            let (s, key) = if m.is_capture() {
+                let victim = if m.flag == MoveFlag::EnPassantCapture {
+                    100
                 } else {
-                    0
+                    board.squares[m.to as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0)
                 };
-                (s, key, m)
-            })
-            .collect();
-        scored.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+                let attacker = board.squares[m.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
+                // Taking with a cheaper piece is good enough to skip SEE.
+                let s = if victim >= attacker { 1 } else { see(board, m) };
+                (s, victim * 10 - attacker)
+            } else {
+                (see(board, m), 0)
+            };
+            scored[i] = (s, key, m);
+        }
+        scored[..n].sort_unstable_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
 
         let us = board.side_to_move;
         let mut any_legal = false;
-        for (see_value, _key, mv) in scored {
+        for &(see_value, _key, mv) in scored[..n].iter() {
             if !in_chk && mv.is_capture() && see_value < 0 {
                 continue;
             }
@@ -819,6 +907,20 @@ impl<'a> Searcher<'a> {
         }
         best_score
     }
+}
+
+/// Quiet-move pruning at shallow depth: futility (static score far below
+/// alpha) and late-move pruning (many quiet moves already searched).
+/// Never skips before one legal move is searched, so mate/stalemate is seen.
+#[inline]
+fn i_skip(searched_legal: &mut usize, any_legal: &mut bool, futile: bool, depth: u32, not_in_check: bool) -> bool {
+    if !not_in_check || !*any_legal {
+        return false;
+    }
+    if futile {
+        return true;
+    }
+    depth <= 4 && *searched_legal >= 4 + 3 * depth as usize * depth as usize
 }
 
 fn has_non_pawn_material(board: &Board, color: Color) -> bool {
@@ -919,17 +1021,21 @@ fn least_valuable_attacker(occ: &[Option<Piece>; 64], to: Square, by: Color) -> 
     best.map(|(_, from, kind)| (from, kind))
 }
 
-fn see_rec(mut occ: [Option<Piece>; 64], to: Square, on_kind: PieceType, side: Color, depth: u32) -> i32 {
+fn see_rec(occ: &mut [Option<Piece>; 64], to: Square, on_kind: PieceType, side: Color, depth: u32) -> i32 {
     if depth == 0 {
         return 0;
     }
-    let Some((from, kind)) = least_valuable_attacker(&occ, to, side) else {
+    let Some((from, kind)) = least_valuable_attacker(occ, to, side) else {
         return 0;
     };
     let gain = piece_value(on_kind);
+    let saved_from = occ[from as usize];
+    let saved_to = occ[to as usize];
     occ[from as usize] = None;
     occ[to as usize] = Some(Piece { color: side, kind });
     let rec = see_rec(occ, to, kind, side.opposite(), depth - 1);
+    occ[from as usize] = saved_from;
+    occ[to as usize] = saved_to;
     (gain - rec).max(0)
 }
 
@@ -955,14 +1061,14 @@ pub fn see(board: &Board, mv: Move) -> i32 {
     let placed_kind = mv.promotion().unwrap_or(mover.kind);
     occ[mv.to as usize] = Some(Piece { color: mover.color, kind: placed_kind });
     let promo_gain = piece_value(placed_kind) - piece_value(mover.kind);
-    let rec = see_rec(occ, mv.to, placed_kind, mover.color.opposite(), 24);
+    let rec = see_rec(&mut occ, mv.to, placed_kind, mover.color.opposite(), 24);
     captured + promo_gain - rec
 }
 
 /// Move ordering: transposition-table move first, then good captures via
 /// MVV-LVA (SEE >= 0), promotions, killer moves, quiets by history, and
 /// losing captures last (SEE < 0).
-fn order_moves(board: &Board, moves: &mut [Move], tt_move: Option<Move>, killers: [Option<Move>; 2], history: &[[i32; 64]; 64]) {
+fn order_moves(board: &Board, moves: &mut [Move], tt_move: Option<Move>, killers: [Option<Move>; 2], counter: Option<Move>, history: &[[i32; 64]; 64]) {
     let score_of = |mv: &Move| -> i32 {
         if Some(*mv) == tt_move {
             return 1_000_000;
@@ -974,6 +1080,10 @@ fn order_moves(board: &Board, moves: &mut [Move], tt_move: Option<Move>, killers
             };
             let attacker_value = board.squares[mv.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
             let base = 100_000 + victim_value * 10 - attacker_value;
+            // Clearly winning captures need no exchange search to sort well.
+            if victim_value >= attacker_value {
+                return base;
+            }
             return if see(board, *mv) >= 0 { base } else { -50_000 + base / 100 };
         }
         if let Some(promo) = mv.promotion() {
@@ -985,9 +1095,22 @@ fn order_moves(board: &Board, moves: &mut [Move], tt_move: Option<Move>, killers
         if Some(*mv) == killers[1] {
             return 79_000;
         }
+        if Some(*mv) == counter {
+            return 70_000;
+        }
         history[mv.from as usize][mv.to as usize].min(60_000)
     };
-    moves.sort_by_key(|m| std::cmp::Reverse(score_of(m)));
+    // Compute each move's key once (sort_by_key would recompute SEE per
+    // comparison) and sort a stack array: no heap allocation per node.
+    let n = moves.len().min(MAX_MOVES);
+    let mut keyed = [(0i32, PLACEHOLDER_MOVE); MAX_MOVES];
+    for (i, &m) in moves.iter().enumerate().take(n) {
+        keyed[i] = (score_of(&m), m);
+    }
+    keyed[..n].sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    for (i, &(_, m)) in keyed[..n].iter().enumerate() {
+        moves[i] = m;
+    }
 }
 
 fn value_for_ordering(kind: PieceType) -> i32 {
