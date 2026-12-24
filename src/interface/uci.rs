@@ -29,15 +29,15 @@ struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { own_book: true, multi_pv: 5, book_variety: 40, learning: true }
+        Options { own_book: true, multi_pv: 10, book_variety: 40, learning: true }
     }
 }
 
 pub fn run() {
     let stdin = io::stdin();
     let mut board = Board::startpos();
-    // Default match memory budget: 64 MB.
-    let mut mem = MatchMemory::new(64, crate::hardware::detect_system_memory_available_mb());
+    // Default match memory budget: 256 MB.
+    let mut mem = MatchMemory::new(256, crate::hardware::detect_system_memory_available_mb());
     let book = OpeningBook::builtin();
     let learning = LearningStore::load_default();
     let mut opts = Options::default();
@@ -54,10 +54,10 @@ pub fn run() {
         learning.len()
     );
 
-    println!("id name ChessGW 0.6.0");
+    println!("id name ChessGW 0.8.0");
     println!("id author ChessGW Project");
     println!("option name OwnBook type check default true");
-    println!("option name MultiPV type spin default 5 min 1 max 5");
+    println!("option name MultiPV type spin default 10 min 1 max 10");
     println!("option name BookVariety type spin default 40 min 0 max 200");
     println!("option name Learning type check default true");
     println!("uciok");
@@ -72,10 +72,10 @@ pub fn run() {
         let mut parts = line.split_whitespace();
         match parts.next() {
             Some("uci") => {
-                println!("id name ChessGW 0.6.0");
+                println!("id name ChessGW 0.8.0");
                 println!("id author ChessGW Project");
                 println!("option name OwnBook type check default true");
-                println!("option name MultiPV type spin default 5 min 1 max 5");
+                println!("option name MultiPV type spin default 10 min 1 max 10");
                 println!("option name BookVariety type spin default 40 min 0 max 200");
                 println!("option name Learning type check default true");
                 println!("uciok");
@@ -98,7 +98,7 @@ pub fn run() {
                     .unwrap_or_default();
                 match name.as_str() {
                     "ownbook" => opts.own_book = !matches!(value.as_str(), "false" | "0"),
-                    "multipv" => opts.multi_pv = value.parse::<usize>().unwrap_or(5).clamp(1, 5),
+                    "multipv" => opts.multi_pv = value.parse::<usize>().unwrap_or(5).clamp(1, 10),
                     "bookvariety" => opts.book_variety = value.parse::<i32>().unwrap_or(40).clamp(0, 200),
                     "learning" => opts.learning = !matches!(value.as_str(), "false" | "0"),
                     _ => {}
@@ -239,7 +239,11 @@ fn handle_go(
         session.iter().copied().take(session.len().saturating_sub(1)).collect()
     };
     if game_history.is_empty() {
-        game_history = session.iter().copied().collect();
+        game_history = session.iter().copied().take(session.len().saturating_sub(1)).collect();
+    }
+    // Never pass the current root position as an earlier history entry.
+    while game_history.last() == Some(&board.hash) {
+        game_history.pop();
     }
     let mut search_opts = SearchOptions {
         multi_pv: opts.multi_pv,

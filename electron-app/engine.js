@@ -184,7 +184,7 @@ class Engine {
 
       try {
         const setup = [];
-        if (opts.multiPv != null) setup.push(`setoption name MultiPV value ${Math.max(1, Math.min(5, Number(opts.multiPv) || 5))}`);
+        if (opts.multiPv != null) setup.push(`setoption name MultiPV value ${Math.max(1, Math.min(10, Number(opts.multiPv) || 5))}`);
         if (opts.bookVariety != null) setup.push(`setoption name BookVariety value ${Math.max(0, Math.min(200, Number(opts.bookVariety) || 0))}`);
         if (opts.ownBook != null) setup.push(`setoption name OwnBook value ${opts.ownBook ? 'true' : 'false'}`);
         if (opts.learning != null) setup.push(`setoption name Learning value ${opts.learning ? 'true' : 'false'}`);

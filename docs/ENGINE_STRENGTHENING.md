@@ -1,5 +1,122 @@
 # Making ChessGW stronger without neural networks or heavy CPU use
 
+## Status in 0.8.0 (implemented)
+
+- **MultiPV max 10.** UCI and app defaults use 10 lines.
+- **Eval cache:** 131072 slots.
+- **Search pruning:** SEE pruning for shallow losing captures; pinned-move legal
+  filtering; repetition window fix.
+- **Memory:** default match memory budget 256 MB.
+- **Benchmark:** start position, depth 20, MultiPV 10 took about 7.5 s and
+  about 14.7M nodes.
+- **Round 13 result:** vs ChessVox depth 10 0.5 / 2; vs depth 16 0 / 2.
+  Report: `matches/analysis-round13/REPORT_ROUND13.md`.
+- Millisecond depth 20 x 10 speed was not reached.
+
+## Status in 0.6.4 (implemented)
+
+Search correctness fix after the round 10 losses (0 / 4 vs ChessVox depth 16).
+
+- **No TT score cutoff in check nodes.** Check extensions make a stored
+  entry's depth one ply deeper than the depth used to probe the same node.
+  A shallow check score could then be reused one iteration early and
+  freeze a wrong value. Example: after 47.Rxf3 in round 10 game 2
+  (`8/8/8/4r1k1/2R5/p1P2R2/K7/8 b - - 0 47`), 0.6.3 MultiPV 1 chose
+  47...Ra5 (-527), but MultiPV 3 chose 47...Re2 with a false score -15.
+  A separate search after 47...Re2+ gives +565 for White, so Re2 loses.
+  Now stored TT scores are ignored when the side to move is in check; the
+  stored move is still used for ordering.
+- **UCI history.** The current root position is no longer passed again as an
+  earlier history entry for FEN-only positions.
+- Test positions after the fix: MultiPV 1 and 3 agree on 47...Ra5 at depth 16
+  (-527 / -563) and on 18.Qc2 at depth 18 before the round 10 18.Bh2.
+- Version string: `ChessGW 0.6.4`. Electron app engine name updated.
+- Checks: `cargo test --release` passes (29 tests, 2 ignored perft tests).
+- Small self-play check (16 games, 100 ms/move, MultiPV 1, book off):
+  0.6.4 9.0 / 16 vs 0.6.3 7.0 / 16 (+43.7 Elo for 0.6.4); noisy sample.
+- Retest vs ChessVox depth 16 (4 games): 0 / 4 by checkmate; mean accuracy
+  83.4 vs 91.1 (round 10: 85.4 vs 91.3). Details:
+  `matches/analysis-round11/REPORT_ROUND11.md`.
+
+## Status in 0.6.3 (implemented)
+
+Strength fix from the round 9 loss analysis (0 / 6 vs ChessVox depth 16).
+
+- **Root beta cutoff.** `root_search_once` now stops at once when a root
+  move fails high against the window (`raw_score >= beta`). Before, it raised
+  `alpha` above `beta` and kept searching the other root moves with an
+  invalid window. That could give wrong scores to later root moves and pick
+  a wrong move even at depth 20. Example: after 26.Kg1 in round 9 game 1,
+  the engine missed 26...Qg4 (winning) with MultiPV 1/3 while MultiPV 5
+  found it at depth 16.
+- **Reverse futility pruning removed.** `static_eval - 100*depth >= beta`
+  cut tactical lines in the same position; with it removed, the engine finds
+  26...Qg4 at depth 14 and 16 with MultiPV 1. This also matches the 0.3.0
+  measurement, where removing reverse futility pruning was worth about
+  +81 Elo in 48 games.
+- Version string: `ChessGW 0.6.3`. Electron app engine name updated.
+- Checks: `cargo test --release` passes (29 tests passed, 2 ignored perft
+  tests).
+- Small self-play check (16 games, 200 ms/move, book off, MultiPV 1):
+  0.6.2 10.0 / 16 vs 0.6.3 6.0 / 16 (-88.7 Elo for 0.6.3); noisy sample,
+  recorded for honesty.
+- Retest vs ChessVox depth 16 (4 games): 0 / 4, all losses by checkmate, but
+  engine accuracy rose from 81.8 to 85.4 mean on the same four openings and
+  two games lasted much longer (86 and 77 moves vs 37 and 47). Details:
+  `matches/analysis-round10/REPORT_ROUND10.md`.
+
+## Status in 0.6.2 (implemented)
+
+Small speed round for the depth 20 x 3 (depth 20 max, MultiPV 3) match setting.
+
+- **Repetition check window.** A position can only repeat inside the
+  reversible window (since the last pawn move or capture). The search now
+  scans only the last `halfmove_clock` hashes instead of the whole game
+  history at every node and move.
+- **Root history trim.** The game history given to the search is trimmed to
+  the same reversible window before the search starts.
+- **Aspiration window for the first MultiPV line.** Pass 0 now uses the
+  previous depth's score as the aspiration centre with MultiPV > 1 too (it
+  was limited to MultiPV 1). Less re-search for 3-line mode.
+- **Null-move test.** `has_non_pawn_material` reads the piece bitboards
+  instead of scanning 64 squares at every node.
+- Measured (release build, book off, MultiPV 3): rich middlegame depth 17
+  3.53 s -> 2.65 s (about 3.5M nodes/s); start position depth 20 MultiPV 3:
+  5.9 s. All unit tests and ignored perft tests pass (start depth 5,
+  Kiwipete depth 3).
+- Version string is now `ChessGW 0.6.2`. The Electron app match mode now
+  uses depth 20 max, 3 lines, 10 s per move against the strongest ChessVox
+  (API depth 16).
+
+## Status in 0.6.1 (implemented)
+
+Speed round on top of 0.6.0: no new chess knowledge, only faster code.
+
+- **Piece bitboards.** `Board` keeps 12 piece bitboards (`[color][kind]`),
+  updated in `make_move` / `unmake_move`. Attack tests, move generation,
+  evaluation and SEE read the bitboards directly: pawn/knight/king attacks
+  are one AND each, and sliding attacks use precomputed ray tables.
+- **Bitboard move generation.** Knights, bishops, rooks, queens, kings and
+  pawns (pushes, double pushes, captures, promotions, en passant) use the
+  attack tables; captures-only generation (quiescence) is a single pass.
+- **Evaluation.** Merged material + piece-square tables (`[side][kind][sq]`),
+  passed-pawn test with one precomputed bitmask, pawn/rook loops over the
+  bitboards. The score is the same as 0.6.0. The evaluation cache is now a
+  small 64 KB array of 16-byte slots (one memory access per probe); the big
+  multi-megabyte version was slower because every probe missed the CPU cache.
+- **Search.** Lazy SEE in quiescence (only bad captures ask for SEE, and only
+  when they are reached in the loop), pinned-piece test skips the legality
+  re-check for non-pinned non-king moves in negamax, no per-node stack buffer
+  fills (`MaybeUninit` move buffers), and castling rights use a lookup table.
+- Measured (release build, 2 vCPU, book off, MultiPV 1): start position depth
+  15: 0.89 s -> 0.30 s; Kiwipete depth 12: 1.55 s -> 0.29 s; rich middlegame
+  depth 13: 0.18 s -> 0.17 s (about 3.7M nodes/s, up from 1.8M). Perft(5):
+  0.30 s -> 0.15 s. MultiPV 3 depth 15 (start): 0.56 s; Kiwipete depth 14
+  MultiPV 3: 2.98 s.
+- Correctness: all unit tests pass, including perft depth 5 (start), Kiwipete
+  depth 3 and extra perft checks (positions 3-6 of the standard suite).
+- Version string is now `ChessGW 0.6.1`.
+
 ## Status in 0.6.0 (implemented)
 
 Big speed round: depth 15 with MultiPV 3 (3 lines) went from hours per move

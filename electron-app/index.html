@@ -282,13 +282,13 @@
       </button>
       <button class="mode-card" data-mode="bot" type="button">
         <span class="mode-name">ChessGW vs ChessVox</span>
-        <span class="mode-desc">ChessGW (White) faces ChessVox, a hosted Stockfish bot. Needs internet; bot moves are paced about 3 s apart.</span>
+        <span class="mode-desc">ChessGW (White) faces ChessVox, a hosted Stockfish bot at its strongest (depth 16). Needs internet.</span>
       </button>
     </div>
 
     <div class="slider-row">
       <label>ChessGW search depth — <span class="slider-value" id="depthLabel">6 ply</span></label>
-      <input type="range" id="depthSlider" min="1" max="8" step="1" value="6">
+      <input type="range" id="depthSlider" min="1" max="24" step="1" value="20">
     </div>
     <div class="slider-row">
       <label>Pause between live moves — <span class="slider-value" id="delayLabel">800 ms</span></label>
@@ -378,7 +378,7 @@
         <div class="info-row"><span><span class="player-dot w"></span>White</span><b id="whiteName">You</b></div>
         <div class="info-row"><span><span class="player-dot b"></span>Black</span><b id="blackName">ChessGW</b></div>
         <div class="info-row"><span>Evaluation</span><b id="evalLabel">+0.0</b></div>
-        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.4.0</b></div>
+        <div class="info-row"><span>Engine</span><b id="engineLabel">ChessGW 0.8.0</b></div>
         <div class="info-row"><span>Plan</span><b id="planLabel">—</b></div>
       </div>
       <div class="panel-box">
@@ -426,13 +426,15 @@
  * ========================================================================= */
 
 const FILES = ['a','b','c','d','e','f','g','h'];
-const ENGINE_NAME = 'ChessGW 0.4.0';
+const ENGINE_NAME = 'ChessGW 0.8.0';
 const BOT_NAME = 'ChessVox (Stockfish)';
-const BOT_DEPTH = 10;
-// In the ChessVox match the engine uses its full strength: one line, best book
-// move, and a time budget per move (depth 12 is the ceiling).
-const BOT_ENGINE_DEPTH = 12;
-const BOT_ENGINE_MOVETIME = 12000;
+// Strongest bot the ChessVox API allows (depth 16 is its ceiling).
+const BOT_DEPTH = 16;
+// In the ChessVox match the engine uses its full strength: depth 20 max,
+// 3 candidate lines (MultiPV 3), best book move, and a time budget per move.
+const BOT_ENGINE_DEPTH = 20;
+const BOT_ENGINE_MULTIPV = 10;
+const BOT_ENGINE_MOVETIME = 10000;
 const HUMAN_SEARCH_OPTS = { multiPv: 5, bookVariety: 40, ownBook: true };
 
 const PIECE_GLYPH = {
@@ -808,7 +810,7 @@ let game = startPosition();
 let selected = null;
 let legalFromSelected = [];
 let lastMove = null;         // { from, to }
-let engineDepth = 6;
+let engineDepth = 20;
 let botDepth = BOT_DEPTH;
 let botEngineDepth = BOT_ENGINE_DEPTH;
 let moveDelay = 800;
@@ -1049,7 +1051,7 @@ function render() {
   $('blackName').textContent = playerName('b');
   evalLabel.textContent = formatEval();
   engineLabel.textContent = (mode === 'bot')
-    ? ENGINE_NAME + ' · match mode: depth ' + botEngineDepth + ' max / ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
+    ? ENGINE_NAME + ' · match mode: depth ' + botEngineDepth + ' max, ' + BOT_ENGINE_MULTIPV + ' lines / ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
     : ENGINE_NAME + ' · depth ' + engineDepth;
   $('planLabel').textContent = lastPlan ? lastPlan + (lastBook ? ' · ' + lastBook : '') : '—';
   renderBranches();
@@ -1245,7 +1247,7 @@ async function runAutoLoop() {
     statusSub.textContent = botTurn
       ? 'Hosted Stockfish, depth ' + botDepth + ' — waiting for the ChessVox API'
       : (matchMode
-        ? 'Match mode: up to depth ' + botEngineDepth + ', ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
+        ? 'Match mode: up to depth ' + botEngineDepth + ', ' + BOT_ENGINE_MULTIPV + ' lines, ' + (BOT_ENGINE_MOVETIME / 1000) + ' s per move'
         : 'Searching to depth ' + engineDepth);
     // Keep the last move explanation in the coach bubble while the next
     // side thinks. The status box already shows who is thinking.
@@ -1262,7 +1264,7 @@ async function runAutoLoop() {
         if (mate !== null && r.sideToMove === 'black') mate = -mate;
         lastEval = { cp: cp ?? null, mate: mate ?? null, depth: r.depth };
       } else {
-        const searchOpts = matchMode ? { multiPv: 1, bookVariety: 0, ownBook: true, movetime: BOT_ENGINE_MOVETIME } : HUMAN_SEARCH_OPTS;
+        const searchOpts = matchMode ? { multiPv: BOT_ENGINE_MULTIPV, bookVariety: 0, ownBook: true, movetime: BOT_ENGINE_MOVETIME } : HUMAN_SEARCH_OPTS;
         const r = await window.chessGW.getEngineMove(stateToFen(game), thisDepth, searchOpts);
         if (gen !== autoGen) return;
         uci = r.bestmove;
@@ -1337,7 +1339,7 @@ function startGame() {
   thinking = false;
   autoActive = false;
   paused = false;
-  engineDepth = Number($('depthSlider').value) || 6;
+  engineDepth = Number($('depthSlider').value) || 20;
   botDepth = BOT_DEPTH;
   moveDelay = Number($('delaySlider').value) || 0;
   game = startPosition();

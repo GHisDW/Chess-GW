@@ -27,7 +27,7 @@
 use crate::chess::board::Board;
 use crate::chess::types::*;
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 static EVAL_PARAMS: OnceLock<RwLock<EvalParams>> = OnceLock::new();
@@ -36,10 +36,52 @@ fn eval_params() -> &'static RwLock<EvalParams> {
     EVAL_PARAMS.get_or_init(|| RwLock::new(EvalParams::default()))
 }
 
+/// Evaluation parameters plus pre-merged piece-square tables, indexed by
+/// [side][piece kind][square] with the White mirror already applied. This
+/// turns every piece lookup in the hot loop into a single table read.
+struct ActiveEval {
+    params: EvalParams,
+    mg: [[[i32; 64]; 6]; 2],
+    eg: [[[i32; 64]; 6]; 2],
+}
+
+fn build_active(params: EvalParams) -> ActiveEval {
+    let mut mg = [[[0i32; 64]; 6]; 2];
+    let mut eg = [[[0i32; 64]; 6]; 2];
+    for ki in 0..6 {
+        for s in 0..64usize {
+            let wi = s ^ 56;
+            mg[0][ki][s] = params.mg_value[ki] + params.mg_pst[ki][wi];
+            eg[0][ki][s] = params.eg_value[ki] + params.eg_pst[ki][wi];
+            mg[1][ki][s] = params.mg_value[ki] + params.mg_pst[ki][s];
+            eg[1][ki][s] = params.eg_value[ki] + params.eg_pst[ki][s];
+        }
+    }
+    ActiveEval { params, mg, eg }
+}
+
+/// Lock-free pointer to the current evaluation tables, for the very hot
+/// `evaluate()` path. A new table set is leaked once (a few kilobytes, and
+/// only when the trainer changes weights), so readers never block.
+static EVAL_ACTIVE: AtomicPtr<ActiveEval> = AtomicPtr::new(std::ptr::null_mut());
 static EVAL_GENERATION: AtomicU64 = AtomicU64::new(1);
 
+#[inline(always)]
+fn current_eval() -> &'static ActiveEval {
+    let mut p = EVAL_ACTIVE.load(Ordering::Acquire);
+    if p.is_null() {
+        let params = eval_params().read().unwrap().clone();
+        p = Box::leak(Box::new(build_active(params))) as *mut ActiveEval;
+        EVAL_ACTIVE.store(p, Ordering::Release);
+    }
+    // SAFETY: the pointer is always a leaked, never-freed ActiveEval.
+    unsafe { &*p }
+}
+
 pub fn set_params(params: EvalParams) {
-    *eval_params().write().unwrap() = params;
+    *eval_params().write().unwrap() = params.clone();
+    let leaked = Box::leak(Box::new(build_active(params))) as *mut ActiveEval;
+    EVAL_ACTIVE.store(leaked, Ordering::Release);
     EVAL_GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
@@ -377,15 +419,6 @@ impl EvalParams {
     }
 }
 
-fn pst_index(color: Color, square: Square) -> usize {
-    // Tables are written with the first row = rank 8, last row = rank 1.
-    // Our squares have a1 = 0, so White mirrors the rank and Black does not.
-    match color {
-        Color::White => (square ^ 56) as usize,
-        Color::Black => square as usize,
-    }
-}
-
 fn color_at(index: usize) -> Color {
     if index == 0 {
         Color::White
@@ -532,56 +565,132 @@ struct Analysis {
     plan_black: Plan,
 }
 
-fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
+/// For a pawn of a color on a square: the squares where an enemy pawn would
+/// stop it from being a passed pawn (same or adjacent file, further ahead).
+const fn build_passed_mask() -> [[u64; 64]; 2] {
+    let mut m = [[0u64; 64]; 2];
+    let mut s = 0usize;
+    while s < 64 {
+        let f = (s as i32) & 7;
+        let r = (s as i32) >> 3;
+        // White pawn: enemy pawns on ranks above it.
+        let mut rr = r + 1;
+        while rr < 8 {
+            let mut ff = f - 1;
+            while ff <= f + 1 {
+                if ff >= 0 && ff < 8 {
+                    m[0][s] |= 1u64 << (rr * 8 + ff);
+                }
+                ff += 1;
+            }
+            rr += 1;
+        }
+        // Black pawn: enemy pawns on ranks below it.
+        let mut rr = 0;
+        while rr < r {
+            let mut ff = f - 1;
+            while ff <= f + 1 {
+                if ff >= 0 && ff < 8 {
+                    m[1][s] |= 1u64 << (rr * 8 + ff);
+                }
+                ff += 1;
+            }
+            rr += 1;
+        }
+        s += 1;
+    }
+    m
+}
+
+static PASSED_MASK: [[u64; 64]; 2] = build_passed_mask();
+
+fn analyze(board: &Board, ae: &ActiveEval, need_plan: bool) -> Analysis {
+    let p = &ae.params;
+    let mg_tbl = &ae.mg;
+    let eg_tbl = &ae.eg;
     let mut mg = [0i32; 2];
     let mut eg = [0i32; 2];
     let mut mat = [0i32; 2];
     let mut king: [Option<Square>; 2] = [None; 2];
-    // Fixed-size storage keeps evaluation allocation-free at every leaf.
-    let mut pawns = [[0u8; 64]; 2];
-    let mut pawn_count = [0usize; 2];
+    let mut pawn_count = [0i32; 2];
     let mut pawn_files = [[0i32; 8]; 2];
     let mut bishops = [0i32; 2];
     let mut knights = [0i32; 2];
-    let mut rooks = [[0u8; 64]; 2];
-    let mut rook_count = [0usize; 2];
     let mut phase = 0i32;
 
-    // Walk only occupied squares through the color occupancy bitboards.
+    // Walk each piece kind through its own bitboard: no kind lookup per piece.
     for ci in 0..2 {
-        let mut bb = board.occupancy(color_at(ci));
+        let color = color_at(ci);
+        let pcs = board.color_pieces(color);
+
+        let mut bb = pcs[0];
         while bb != 0 {
             let s = bb.trailing_zeros() as u8;
             bb &= bb - 1;
-            let Some(piece) = board.squares[s as usize] else { continue };
-            let kind = piece.kind;
-            let ki = kind.index();
-            let idx = pst_index(piece.color, s);
-            mg[ci] += p.mg_value[ki] + p.mg_pst[ki][idx];
-            eg[ci] += p.eg_value[ki] + p.eg_pst[ki][idx];
-            mat[ci] += p.eg_value[ki];
-            match kind {
-                PieceType::King => king[ci] = Some(s),
-                PieceType::Pawn => {
-                    pawns[ci][pawn_count[ci]] = s;
-                    pawn_count[ci] += 1;
-                    pawn_files[ci][file_of(s) as usize] += 1;
-                }
-                PieceType::Knight => {
-                    knights[ci] += 1;
-                    phase += 1;
-                }
-                PieceType::Bishop => {
-                    bishops[ci] += 1;
-                    phase += 1;
-                }
-                PieceType::Rook => {
-                    rooks[ci][rook_count[ci]] = s;
-                    rook_count[ci] += 1;
-                    phase += 2;
-                }
-                PieceType::Queen => phase += 4,
-            }
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][0][si];
+            eg[ci] += eg_tbl[ci][0][si];
+            pawn_files[ci][file_of(s) as usize] += 1;
+            pawn_count[ci] += 1;
+        }
+        mat[ci] += p.eg_value[0] * pawn_count[ci];
+
+        let mut bb = pcs[1];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][1][si];
+            eg[ci] += eg_tbl[ci][1][si];
+        }
+        knights[ci] = pcs[1].count_ones() as i32;
+        mat[ci] += p.eg_value[1] * knights[ci];
+        phase += knights[ci];
+
+        let mut bb = pcs[2];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][2][si];
+            eg[ci] += eg_tbl[ci][2][si];
+        }
+        bishops[ci] = pcs[2].count_ones() as i32;
+        mat[ci] += p.eg_value[2] * bishops[ci];
+        phase += bishops[ci];
+
+        let mut bb = pcs[3];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][3][si];
+            eg[ci] += eg_tbl[ci][3][si];
+        }
+        let rook_count = pcs[3].count_ones() as i32;
+        mat[ci] += p.eg_value[3] * rook_count;
+        phase += 2 * rook_count;
+
+        let mut bb = pcs[4];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][4][si];
+            eg[ci] += eg_tbl[ci][4][si];
+        }
+        let queen_count = pcs[4].count_ones() as i32;
+        mat[ci] += p.eg_value[4] * queen_count;
+        phase += 4 * queen_count;
+
+        let bk = pcs[5];
+        if bk != 0 {
+            let s = bk.trailing_zeros() as u8;
+            let si = s as usize;
+            mg[ci] += mg_tbl[ci][5][si];
+            eg[ci] += eg_tbl[ci][5][si];
+            mat[ci] += p.eg_value[5];
+            king[ci] = Some(s);
         }
     }
 
@@ -591,6 +700,8 @@ fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
     for ci in 0..2 {
         let color = color_at(ci);
         let eci = 1 - ci;
+        let pcs = board.color_pieces(color);
+        let enemy_pawns = board.color_pieces(color.opposite())[0];
         for &count in &pawn_files[ci] {
             if count > 1 {
                 let extra = count - 1;
@@ -598,8 +709,10 @@ fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
                 eg[ci] += p.doubled_eg * extra;
             }
         }
-        for pi in 0..pawn_count[ci] {
-            let s = pawns[ci][pi];
+        let mut bb = pcs[0];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
             let f = file_of(s) as i32;
             let left = f > 0 && pawn_files[ci][(f - 1) as usize] > 0;
             let right = f < 7 && pawn_files[ci][(f + 1) as usize] > 0;
@@ -607,28 +720,33 @@ fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
                 mg[ci] += p.isolated_mg;
                 eg[ci] += p.isolated_eg;
             }
-            let r = rank_of(s) as i32;
-            let blocked = pawns[eci][..pawn_count[eci]].iter().any(|&s2| {
-                let f2 = file_of(s2) as i32;
-                let r2 = rank_of(s2) as i32;
-                if (f2 - f).abs() > 1 {
-                    return false;
-                }
-                if color == Color::White {
-                    r2 > r
-                } else {
-                    r2 < r
-                }
-            });
-            if !blocked {
+            if PASSED_MASK[ci][s as usize] & enemy_pawns == 0 {
+                let r = rank_of(s) as i32;
                 let adv = if color == Color::White { r } else { 7 - r };
                 let adv = adv.clamp(0, 7) as usize;
                 mg[ci] += p.passed_mg[adv];
                 eg[ci] += p.passed_eg[adv];
+                // Small king-proximity bonus: a passed pawn is worth more
+                // when our king can support its promotion.
+                let promo_rank = if color == Color::White { 7 } else { 0 };
+                let promo_file = file_of(s);
+                if let Some(ks) = king[ci] {
+                    let own_dist = (file_of(ks) as i32 - promo_file as i32).abs()
+                        + (rank_of(ks) as i32 - promo_rank as i32).abs();
+                    let opp_dist = king[1 - ci]
+                        .map(|k| (file_of(k) as i32 - promo_file as i32).abs()
+                            + (rank_of(k) as i32 - promo_rank as i32).abs())
+                        .unwrap_or(8);
+                    if own_dist <= opp_dist {
+                        eg[ci] += 12;
+                    }
+                }
             }
         }
-        for ri in 0..rook_count[ci] {
-            let s = rooks[ci][ri];
+        let mut bb = pcs[3];
+        while bb != 0 {
+            let s = bb.trailing_zeros() as u8;
+            bb &= bb - 1;
             let f = file_of(s) as usize;
             if pawn_files[ci][f] == 0 {
                 if pawn_files[eci][f] == 0 {
@@ -701,61 +819,71 @@ fn analyze(board: &Board, p: &EvalParams, need_plan: bool) -> Analysis {
 
 /// Full static evaluation from White's perspective, in centipawns (no tempo).
 pub fn evaluate_white_perspective(board: &Board) -> i32 {
-    let p = eval_params().read().unwrap();
-    analyze(board, &p, false).score_white
+    analyze(board, current_eval(), false).score_white
 }
 
 const EVAL_CACHE_SIZE: usize = 1 << 17;
 
-/// Small per-thread cache of static scores. Leaf positions repeat a lot
-/// through different move orders, so this avoids most repeated evaluation
-/// work. A direct-mapped slot holds (hash, score); the generation counter
-/// clears the cache when the tunable parameters change.
+/// One cache line holds exactly one slot, so a probe costs a single memory
+/// access instead of two (hash table + value table).
+#[derive(Copy, Clone, Default)]
+struct EvalSlot {
+    key: u64,
+    value: i32,
+    _pad: i32,
+}
+
+/// Per-thread, direct-mapped cache of static scores (512K entries, 8 MB).
+/// Leaf positions repeat a lot through different move orders, so this avoids
+/// most repeated evaluation work. The generation counter clears the cache
+/// when tunable parameters change.
 struct EvalCache {
     generation: u64,
-    keys: Vec<u64>,
-    values: Vec<i32>,
+    slots: Vec<EvalSlot>,
 }
 
 thread_local! {
     static EVAL_CACHE: RefCell<EvalCache> = RefCell::new(EvalCache {
         generation: 0,
-        keys: vec![0; EVAL_CACHE_SIZE],
-        values: vec![0; EVAL_CACHE_SIZE],
+        slots: vec![EvalSlot::default(); EVAL_CACHE_SIZE],
     });
 }
 
 /// Evaluation from the perspective of the side to move, as negamax expects.
 /// Includes the tempo bonus for the side to move.
+#[inline]
 pub fn evaluate(board: &Board) -> i32 {
     let generation = EVAL_GENERATION.load(Ordering::Relaxed);
     EVAL_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if cache.generation != generation {
-            cache.keys.fill(0);
+            for slot in cache.slots.iter_mut() {
+                slot.key = 0;
+            }
             cache.generation = generation;
         }
-        let idx = (board.hash as usize) & (EVAL_CACHE_SIZE - 1);
-        if board.hash != 0 && cache.keys[idx] == board.hash {
-            return cache.values[idx];
+        let hash = board.hash;
+        let idx = (hash as usize) & (EVAL_CACHE_SIZE - 1);
+        let slot = cache.slots[idx];
+        if hash != 0 && slot.key == hash {
+            return slot.value;
         }
-        let p = eval_params().read().unwrap();
-        let a = analyze(board, &p, false);
+        let ae = current_eval();
+        let a = analyze(board, ae, false);
         let stm = match board.side_to_move {
             Color::White => a.score_white,
             Color::Black => -a.score_white,
         };
-        let score = stm + p.tempo;
-        cache.keys[idx] = board.hash;
-        cache.values[idx] = score;
+        let score = stm + ae.params.tempo;
+        cache.slots[idx] = EvalSlot { key: hash, value: score, _pad: 0 };
         score
     })
 }
 
 /// Plan for the side to move in this position.
 pub fn choose_plan(board: &Board) -> Plan {
-    let p = eval_params().read().unwrap();
-    let a = analyze(board, &p, true);
+    let ae = current_eval();
+    let a = analyze(board, ae, true);
     match board.side_to_move {
         Color::White => a.plan_white,
         Color::Black => a.plan_black,

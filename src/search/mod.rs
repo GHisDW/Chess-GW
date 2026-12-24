@@ -14,9 +14,10 @@
 //! multi-threading.
 
 use crate::chess::board::{Board, NullUndo};
-use crate::chess::movegen::{generate_captures_into, generate_legal_moves, generate_pseudo_legal_moves_into, in_check, MoveBuf, MAX_MOVES};
+use crate::chess::movegen::{generate_captures_into, generate_legal_moves, generate_pseudo_legal_moves_into, in_check, pinned_mask, MoveBuf, MAX_MOVES};
 use crate::chess::types::*;
 use crate::evaluation::{choose_plan, evaluate, Plan};
+use std::mem::MaybeUninit;
 use std::time::{Duration, Instant};
 
 pub const MATE_SCORE: i32 = 1_000_000;
@@ -47,8 +48,6 @@ impl Default for TTEntry {
         TTEntry { key: 0, depth: 0, score: 0, bound: Bound::Exact, best_move: None, age: 0, occupied: false }
     }
 }
-
-const PLACEHOLDER_MOVE: Move = Move { from: 0, to: 0, flag: MoveFlag::Quiet };
 
 pub struct TranspositionTable {
     entries: Vec<TTEntry>,
@@ -233,7 +232,11 @@ impl<'a> Searcher<'a> {
         self.history = [[0; 64]; 64];
         self.countermoves = [[None; 64]; 64];
         self.path.clear();
-        for h in &opts.history {
+        // Only the recent game positions can repeat the search position, so
+        // keep the tail of the game history that the move clock allows.
+        let keep = (board.halfmove_clock as usize).saturating_add(1);
+        let hist_start = opts.history.len().saturating_sub(keep);
+        for h in &opts.history[hist_start..] {
             self.path.push(*h);
         }
         self.path.push(board.hash);
@@ -276,7 +279,17 @@ impl<'a> Searcher<'a> {
             if self.time_up() {
                 break;
             }
-            let mut lines = self.search_root_at_depth(board, depth, &root_moves, k, &opts, &prev_scores);
+            // Dynamic PV count: use all requested lines while shallow, but
+            // spend deep iterations on fewer lines. This keeps the deep search
+            // focused and faster without losing the multi-line report early.
+            let k_this = if depth >= 16 {
+                k.min(3).max(1)
+            } else if depth >= 12 {
+                k.min(5).max(1)
+            } else {
+                k
+            };
+            let mut lines = self.search_root_at_depth(board, depth, &root_moves, k_this, &opts, &prev_scores);
             if self.stop && depth > 1 {
                 break;
             }
@@ -368,6 +381,21 @@ impl<'a> Searcher<'a> {
         pv
     }
 
+    /// True when the current position (the last entry in `path`) already
+    /// occurred earlier in the game. A position can only repeat inside the
+    /// reversible window, so the scan stops at the move clock. This keeps
+    /// the check short even when the game history is long.
+    #[inline]
+    fn is_repetition(&self, board: &Board) -> bool {
+        let len = self.path.len();
+        let window = board.halfmove_clock as usize;
+        if len < 2 || window == 0 {
+            return false;
+        }
+        let start = (len - 1).saturating_sub(window);
+        self.path[start..len - 1].iter().any(|&h| h == board.hash)
+    }
+
     fn time_up(&mut self) -> bool {
         if let Some(limit) = self.time_limit {
             if self.start.elapsed() >= limit {
@@ -421,8 +449,8 @@ impl<'a> Searcher<'a> {
             let bonus = self.bonus_for(mv, opts);
             let undo = scratch.make_move(mv);
             let child_hash = scratch.hash;
-            let repeated = self.path.contains(&child_hash);
             self.path.push(child_hash);
+            let repeated = self.is_repetition(&scratch);
             let raw_score = if first {
                 -self.negamax(&mut scratch, depth.saturating_sub(1), -beta, -alpha, 1, true, Some(mv))
             } else {
@@ -469,6 +497,19 @@ impl<'a> Searcher<'a> {
             if raw_score > alpha {
                 alpha = raw_score;
             }
+            // Beta cutoff at the root: stop at once when the move beats the
+            // window.  Continuing with alpha >= beta would search the other
+            // root moves with an invalid window and can pick a wrong move.
+            if raw_score >= beta {
+                if best_mv != Some(mv) {
+                    best_score = adjusted;
+                    best_mv = Some(mv);
+                    let mut pv = vec![mv];
+                    pv.extend(child_pv.iter().copied());
+                    best_pv = pv;
+                }
+                break;
+            }
             first = false;
             if self.time_up() {
                 break;
@@ -500,7 +541,7 @@ impl<'a> Searcher<'a> {
             // previous MultiPV line (later passes) predicts the score, so
             // search a narrow window first and widen it only on a miss.
             let center = if pass == 0 {
-                if k == 1 && !prev_scores.is_empty() && depth >= 3 { Some(prev_scores[0].1) } else { None }
+                if !prev_scores.is_empty() && depth >= 3 { Some(prev_scores[0].1) } else { None }
             } else {
                 chosen.last().map(|l| l.score)
             };
@@ -563,8 +604,7 @@ impl<'a> Searcher<'a> {
             if board.halfmove_clock >= 100 {
                 return 0;
             }
-            let cur = board.hash;
-            if self.path.len() >= 2 && self.path[..self.path.len() - 1].iter().any(|&h| h == cur) {
+            if self.is_repetition(board) {
                 return 0;
             }
         }
@@ -574,7 +614,11 @@ impl<'a> Searcher<'a> {
         let mut tt_move: Option<Move> = None;
         if let Some(entry) = self.tt.probe(board.hash) {
             tt_move = entry.best_move;
-            if entry.depth as u32 >= depth {
+            // Do not cut off with a stored score when the side to move is in
+            // check: the check extension changes the effective depth, so a
+            // shallow check entry can freeze a wrong score one iteration
+            // early. The stored move is still used for ordering.
+            if !in_chk && entry.depth as u32 >= depth {
                 let mut score = entry.score;
                 if score > MATE_THRESHOLD {
                     score -= ply as i32;
@@ -599,12 +643,6 @@ impl<'a> Searcher<'a> {
 
         // Static evaluation (side-to-move view), used by null-move pruning.
         let static_eval = if !in_chk { evaluate(board) } else { -INFINITY };
-
-        // Reverse futility pruning: at shallow depth a large static lead is
-        // enough to cut off.
-        if !in_chk && depth <= 5 && ply > 0 && beta < MATE_THRESHOLD && static_eval - 100 * depth as i32 >= beta {
-            return static_eval;
-        }
 
         // Null-move pruning: if passing the turn still beats beta, cut off.
         if allow_null && !in_chk && depth >= 2 && ply > 0 && beta < MATE_THRESHOLD && has_non_pawn_material(board, board.side_to_move) {
@@ -636,10 +674,14 @@ impl<'a> Searcher<'a> {
         order_moves(board, moves, tt_move, killers, counter, &self.history);
 
         let us = board.side_to_move;
+        // When not in check, only king moves, pinned pieces and en passant
+        // can be illegal; everything else skips the make/check round trip.
+        let pinned = if in_chk { 0 } else { pinned_mask(board, us) };
+        let king_sq = board.king_square(us);
         let mut best_score = -INFINITY;
         let mut best_move = moves[0];
         let mut local_alpha = alpha;
-        let mut quiets_tried = [PLACEHOLDER_MOVE; 64];
+        let mut quiets_tried: [MaybeUninit<Move>; 64] = [MaybeUninit::uninit(); 64];
         let mut quiet_count = 0usize;
         let mut any_legal = false;
         // Number of legal moves already searched at this node (pseudo-legal
@@ -654,19 +696,29 @@ impl<'a> Searcher<'a> {
             if is_quiet && i_skip(&mut searched_legal, &mut any_legal, futile, depth, !in_chk) {
                 continue;
             }
+            // Drop captures that lose too much material at shallow depth. This
+            // trims the tree while leaving the search's stronger moves intact.
+            if mv.is_capture() && mv.promotion().is_none() && !in_chk && depth <= 3
+                && searched_legal > 0 && see(board, mv) < -120 * depth as i32 {
+                continue;
+            }
+            let needs_check = in_chk
+                || mv.flag == MoveFlag::EnPassantCapture
+                || king_sq == Some(mv.from)
+                || (pinned >> mv.from) & 1 != 0;
             let undo = board.make_move(mv);
-            if in_check(board, us) {
+            if needs_check && in_check(board, us) {
                 // Illegal: leaves our own king in check.
                 board.unmake_move(undo);
                 continue;
             }
             any_legal = true;
             let child_hash = board.hash;
-            let repeated = self.path.contains(&child_hash);
 
             let i = searched_legal;
             searched_legal += 1;
             self.path.push(child_hash);
+            let repeated = self.is_repetition(board);
             let mut score;
             if i == 0 {
                 score = -self.negamax(board, depth - 1, -beta, -local_alpha, ply + 1, true, Some(mv));
@@ -731,8 +783,9 @@ impl<'a> Searcher<'a> {
                         let h = &mut self.history[mv.from as usize][mv.to as usize];
                         *h = (*h + b).min(100_000);
                     }
-                    for q in &quiets_tried[..quiet_count] {
-                        if *q != mv {
+                    for q in quiets_tried[..quiet_count].iter() {
+                        let q = unsafe { q.assume_init() };
+                        if q != mv {
                             let h = &mut self.history[q.from as usize][q.to as usize];
                             *h = (*h - b).max(-100_000);
                         }
@@ -741,7 +794,7 @@ impl<'a> Searcher<'a> {
                 break;
             }
             if is_quiet && quiet_count < quiets_tried.len() {
-                quiets_tried[quiet_count] = mv;
+                quiets_tried[quiet_count].write(mv);
                 quiet_count += 1;
             }
         }
@@ -798,8 +851,7 @@ impl<'a> Searcher<'a> {
         if board.halfmove_clock >= 100 {
             return 0;
         }
-        let cur = board.hash;
-        if ply > 0 && self.path.len() >= 2 && self.path[..self.path.len() - 1].iter().any(|&h| h == cur) {
+        if ply > 0 && self.is_repetition(board) {
             return 0;
         }
         let in_chk = in_check(board, board.side_to_move);
@@ -818,66 +870,73 @@ impl<'a> Searcher<'a> {
         }
 
         let mut move_buf = MoveBuf::new();
+        let mut scored_uninit: [MaybeUninit<(i32, Move)>; MAX_MOVES] = [MaybeUninit::uninit(); MAX_MOVES];
+        let n;
         if in_chk {
             generate_pseudo_legal_moves_into(board, board.side_to_move, &mut move_buf);
             if move_buf.len() == 0 {
                 return -(MATE_SCORE - ply as i32);
             }
+            let moves = move_buf.as_slice();
+            n = moves.len().min(MAX_MOVES);
+            for (i, &m) in moves.iter().enumerate().take(n) {
+                scored_uninit[i].write((0, m));
+            }
         } else {
-            // Captures and promotions only, with delta pruning.
+            // Captures and promotions only. Delta pruning and ordering happen
+            // in one pass, without a second move buffer.
             generate_captures_into(board, board.side_to_move, &mut move_buf);
             let delta = 200;
-            let squares = board.squares;
-            let mut kept = MoveBuf::new();
+            let squares = &board.squares;
+            let mut count = 0usize;
             for &m in move_buf.as_slice() {
                 let is_cap = m.is_capture();
                 let is_promo = m.promotion().is_some();
                 if !is_cap && !is_promo {
                     continue;
                 }
-                if is_cap && !is_promo {
+                let key = if is_cap {
                     let victim = if m.flag == MoveFlag::EnPassantCapture {
                         100
                     } else {
-                        squares[m.to as usize].map(|p| piece_value(p.kind)).unwrap_or(0)
+                        squares[m.to as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0)
                     };
-                    if best_score + victim + delta < alpha {
+                    if !is_promo && best_score + victim + delta < alpha {
                         continue;
                     }
+                    let attacker = squares[m.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
+                    victim * 10 - attacker + if is_promo { 100_000 } else { 0 }
+                } else {
+                    90_000 // non-capture promotions
+                };
+                if count < MAX_MOVES {
+                    scored_uninit[count].write((key, m));
+                    count += 1;
                 }
-                kept.push(m);
             }
-            if kept.len() == 0 {
+            if count == 0 {
                 return best_score;
             }
-            move_buf = kept;
+            n = count;
         }
-        let moves = move_buf.as_mut_slice();
-        let n = moves.len().min(MAX_MOVES);
-        let mut scored = [(0i32, 0i32, PLACEHOLDER_MOVE); MAX_MOVES];
-        for (i, &m) in moves.iter().enumerate().take(n) {
-            let (s, key) = if m.is_capture() {
-                let victim = if m.flag == MoveFlag::EnPassantCapture {
-                    100
-                } else {
-                    board.squares[m.to as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0)
-                };
-                let attacker = board.squares[m.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
-                // Taking with a cheaper piece is good enough to skip SEE.
-                let s = if victim >= attacker { 1 } else { see(board, m) };
-                (s, victim * 10 - attacker)
-            } else {
-                (see(board, m), 0)
-            };
-            scored[i] = (s, key, m);
-        }
-        scored[..n].sort_unstable_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        let scored = unsafe { std::slice::from_raw_parts_mut(scored_uninit.as_mut_ptr() as *mut (i32, Move), n) };
+        scored.sort_unstable_by(|a, b| b.0.cmp(&a.0));
 
         let us = board.side_to_move;
         let mut any_legal = false;
-        for &(see_value, _key, mv) in scored[..n].iter() {
-            if !in_chk && mv.is_capture() && see_value < 0 {
-                continue;
+        for &(_key, mv) in scored.iter() {
+            if !in_chk && mv.is_capture() && mv.promotion().is_none() {
+                // Cheap captures (victim value >= attacker value) are never
+                // losing; only ask SEE for the others.
+                let victim = if mv.flag == MoveFlag::EnPassantCapture {
+                    100
+                } else {
+                    board.squares[mv.to as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0)
+                };
+                let attacker = board.squares[mv.from as usize].map(|p| value_for_ordering(p.kind)).unwrap_or(0);
+                if victim < attacker && see(board, mv) < 0 {
+                    continue;
+                }
             }
             let undo = board.make_move(mv);
             if in_check(board, us) {
@@ -924,9 +983,8 @@ fn i_skip(searched_legal: &mut usize, any_legal: &mut bool, futile: bool, depth:
 }
 
 fn has_non_pawn_material(board: &Board, color: Color) -> bool {
-    board.squares.iter().any(|slot| {
-        matches!(slot, Some(p) if p.color == color && !matches!(p.kind, PieceType::Pawn | PieceType::King))
-    })
+    let pcs = board.color_pieces(color);
+    pcs[1] | pcs[2] | pcs[3] | pcs[4] != 0
 }
 
 fn pv_to_string(pv: &[Move]) -> String {
@@ -944,125 +1002,64 @@ fn piece_value(kind: PieceType) -> i32 {
     }
 }
 
-fn in_board(f: i32, r: i32) -> bool {
-    (0..8).contains(&f) && (0..8).contains(&r)
-}
-
-/// Least valuable piece of `by` that attacks `to` on the given occupancy.
-fn least_valuable_attacker(occ: &[Option<Piece>; 64], to: Square, by: Color) -> Option<(Square, PieceType)> {
-    let tf = file_of(to) as i32;
-    let tr = rank_of(to) as i32;
-    let mut best: Option<(i32, Square, PieceType)> = None;
-    let consider = |from: Square, kind: PieceType, best: &mut Option<(i32, Square, PieceType)>| {
-        let v = piece_value(kind);
-        if best.map_or(true, |(bv, _, _)| v < bv) {
-            *best = Some((v, from, kind));
-        }
-    };
-
-    // Pawns.
-    let pr = if by == Color::White { tr - 1 } else { tr + 1 };
-    for df in [-1i32, 1] {
-        let f = tf + df;
-        if in_board(f, pr) {
-            let from = sq(f as u8, pr as u8);
-            if let Some(p) = occ[from as usize] {
-                if p.color == by && p.kind == PieceType::Pawn {
-                    consider(from, PieceType::Pawn, &mut best);
-                }
-            }
-        }
-    }
-    // Knights.
-    const KNIGHT_OFFSETS: [(i32, i32); 8] = [
-        (1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2),
-    ];
-    for (df, dr) in KNIGHT_OFFSETS {
-        let (f, r) = (tf + df, tr + dr);
-        if in_board(f, r) {
-            let from = sq(f as u8, r as u8);
-            if let Some(p) = occ[from as usize] {
-                if p.color == by && p.kind == PieceType::Knight {
-                    consider(from, PieceType::Knight, &mut best);
-                }
-            }
-        }
-    }
-    // Kings are ignored on purpose: a king "capture" is illegal when the
-    // square is defended, and treating it as a cheap attacker would make
-    // SEE overestimate exchanges next to a king.
-    // Sliding pieces: bishops/queens on diagonals, rooks/queens on lines.
-    const DIAGS: [(i32, i32); 4] = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
-    const LINES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
-    for (dirs, diagonal) in [(DIAGS, true), (LINES, false)] {
-        for (df, dr) in dirs {
-            let mut f = tf + df;
-            let mut r = tr + dr;
-            while in_board(f, r) {
-                let from = sq(f as u8, r as u8);
-                if let Some(p) = occ[from as usize] {
-                    if p.color == by {
-                        let ok = if diagonal {
-                            p.kind == PieceType::Bishop || p.kind == PieceType::Queen
-                        } else {
-                            p.kind == PieceType::Rook || p.kind == PieceType::Queen
-                        };
-                        if ok {
-                            consider(from, p.kind, &mut best);
-                        }
-                    }
-                    break;
-                }
-                f += df;
-                r += dr;
-            }
-        }
-    }
-    best.map(|(_, from, kind)| (from, kind))
-}
-
-fn see_rec(occ: &mut [Option<Piece>; 64], to: Square, on_kind: PieceType, side: Color, depth: u32) -> i32 {
-    if depth == 0 {
-        return 0;
-    }
-    let Some((from, kind)) = least_valuable_attacker(occ, to, side) else {
-        return 0;
-    };
-    let gain = piece_value(on_kind);
-    let saved_from = occ[from as usize];
-    let saved_to = occ[to as usize];
-    occ[from as usize] = None;
-    occ[to as usize] = Some(Piece { color: side, kind });
-    let rec = see_rec(occ, to, kind, side.opposite(), depth - 1);
-    occ[from as usize] = saved_from;
-    occ[to as usize] = saved_to;
-    (gain - rec).max(0)
-}
-
 /// Static exchange evaluation: expected material gain (centipawns) for the
 /// side making `mv`, assuming both sides keep capturing on the target square
 /// with their least valuable piece. Negative means a losing capture.
+/// Uses the precomputed bitboard attack tables, so each exchange step is a
+/// few bit operations instead of a board scan.
 pub fn see(board: &Board, mv: Move) -> i32 {
     if !mv.is_capture() && mv.promotion().is_none() {
         return 0;
     }
     let Some(mover) = board.squares[mv.from as usize] else { return 0 };
-    let mut occ = board.squares;
+    let mut pieces = *board.all_pieces();
+    let mut occ_all = board.occupied();
+    let ci = if mover.color == Color::White { 0 } else { 1 };
     let cap_sq = if mv.flag == MoveFlag::EnPassantCapture {
         sq(file_of(mv.to), rank_of(mv.from))
     } else {
         mv.to
     };
-    let captured = occ[cap_sq as usize].map(|p| piece_value(p.kind)).unwrap_or(0);
-    occ[mv.from as usize] = None;
-    if mv.flag == MoveFlag::EnPassantCapture {
-        occ[cap_sq as usize] = None;
+    let captured = board.squares[cap_sq as usize].map(|p| piece_value(p.kind)).unwrap_or(0);
+    if let Some(cap) = board.squares[cap_sq as usize] {
+        pieces[1 - ci][cap.kind.index()] &= !(1u64 << cap_sq);
     }
+    occ_all &= !(1u64 << cap_sq);
+    pieces[ci][mover.kind.index()] &= !(1u64 << mv.from);
+    occ_all &= !(1u64 << mv.from);
     let placed_kind = mv.promotion().unwrap_or(mover.kind);
-    occ[mv.to as usize] = Some(Piece { color: mover.color, kind: placed_kind });
+    pieces[ci][placed_kind.index()] |= 1u64 << mv.to;
+    occ_all |= 1u64 << mv.to;
     let promo_gain = piece_value(placed_kind) - piece_value(mover.kind);
-    let rec = see_rec(&mut occ, mv.to, placed_kind, mover.color.opposite(), 24);
-    captured + promo_gain - rec
+
+    let mut gain = [0i32; 34];
+    gain[0] = captured + promo_gain;
+    let mut d = 0usize;
+    let mut side = mover.color.opposite();
+    let mut on_kind = placed_kind;
+    loop {
+        let Some((from, kind)) = crate::chess::movegen::least_attacker(&pieces, occ_all, mv.to, side) else {
+            break;
+        };
+        d += 1;
+        gain[d] = piece_value(on_kind) - gain[d - 1];
+        let sci = if side == Color::White { 0 } else { 1 };
+        // The attacker leaves its square; the piece on `to` is captured.
+        pieces[sci][kind.index()] &= !(1u64 << from);
+        pieces[sci][kind.index()] |= 1u64 << mv.to;
+        pieces[1 - sci][on_kind.index()] &= !(1u64 << mv.to);
+        occ_all &= !(1u64 << from);
+        on_kind = kind;
+        side = side.opposite();
+        if d >= 32 {
+            break;
+        }
+    }
+    while d > 0 {
+        d -= 1;
+        gain[d] = -(-gain[d]).max(gain[d + 1]);
+    }
+    gain[0]
 }
 
 /// Move ordering: transposition-table move first, then good captures via
@@ -1103,12 +1100,13 @@ fn order_moves(board: &Board, moves: &mut [Move], tt_move: Option<Move>, killers
     // Compute each move's key once (sort_by_key would recompute SEE per
     // comparison) and sort a stack array: no heap allocation per node.
     let n = moves.len().min(MAX_MOVES);
-    let mut keyed = [(0i32, PLACEHOLDER_MOVE); MAX_MOVES];
+    let mut keyed_uninit: [MaybeUninit<(i32, Move)>; MAX_MOVES] = [MaybeUninit::uninit(); MAX_MOVES];
     for (i, &m) in moves.iter().enumerate().take(n) {
-        keyed[i] = (score_of(&m), m);
+        keyed_uninit[i].write((score_of(&m), m));
     }
-    keyed[..n].sort_unstable_by(|a, b| b.0.cmp(&a.0));
-    for (i, &(_, m)) in keyed[..n].iter().enumerate() {
+    let keyed = unsafe { std::slice::from_raw_parts_mut(keyed_uninit.as_mut_ptr() as *mut (i32, Move), n) };
+    keyed.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    for (i, &(_, m)) in keyed.iter().enumerate() {
         moves[i] = m;
     }
 }

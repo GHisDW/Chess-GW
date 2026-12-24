@@ -12,6 +12,7 @@ pub enum Color {
 }
 
 impl Color {
+    #[inline(always)]
     pub fn opposite(self) -> Color {
         match self {
             Color::White => Color::Black,
@@ -61,14 +62,17 @@ pub struct Piece {
 
 pub type Square = u8; // 0..=63
 
+#[inline(always)]
 pub fn sq(file: u8, rank: u8) -> Square {
     rank * 8 + file
 }
+#[inline(always)]
 pub fn file_of(s: Square) -> u8 {
-    s % 8
+    s & 7
 }
+#[inline(always)]
 pub fn rank_of(s: Square) -> u8 {
-    s / 8
+    s >> 3
 }
 
 pub fn square_name(s: Square) -> String {
@@ -110,6 +114,7 @@ pub struct Move {
 }
 
 impl Move {
+    #[inline(always)]
     pub fn is_capture(&self) -> bool {
         matches!(
             self.flag,
@@ -117,6 +122,7 @@ impl Move {
         )
     }
 
+    #[inline(always)]
     pub fn promotion(&self) -> Option<PieceType> {
         match self.flag {
             MoveFlag::Promotion(p) | MoveFlag::PromotionCapture(p) => Some(p),

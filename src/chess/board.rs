@@ -8,7 +8,6 @@
 //! this same public API.
 
 use super::types::*;
-use std::sync::OnceLock;
 
 #[derive(Clone, Debug)]
 pub struct Board {
@@ -25,6 +24,9 @@ pub struct Board {
     /// Occupancy bitboards: [White, Black]. Kept in sync by make/unmake so
     /// move generation and evaluation only touch real pieces.
     occ: [u64; 2],
+    /// Piece bitboards: [color][piece kind index]. Kept in sync by
+    /// make/unmake for fast attack tests, move generation and evaluation.
+    pieces: [[u64; 6]; 2],
 }
 
 /// Information needed to undo a null move (passing the turn).
@@ -54,39 +56,73 @@ struct ZobristKeys {
     en_passant_file: [u64; 8],
 }
 
+const fn next_zobrist(state: &mut u64) -> u64 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    *state
+}
+
+const fn build_zobrist() -> ZobristKeys {
+    // Deterministic xorshift64* PRNG so builds are reproducible; this is
+    // purely for hash-table indexing, not cryptography.
+    let mut state: u64 = 0x9E3779B97F4A7C15;
+    let mut piece_square = [[0u64; 64]; 12];
+    let mut p = 0usize;
+    while p < 12 {
+        let mut s = 0usize;
+        while s < 64 {
+            piece_square[p][s] = next_zobrist(&mut state);
+            s += 1;
+        }
+        p += 1;
+    }
+    let mut castling = [0u64; 16];
+    let mut i = 0usize;
+    while i < 16 {
+        castling[i] = next_zobrist(&mut state);
+        i += 1;
+    }
+    let mut en_passant_file = [0u64; 8];
+    let mut i = 0usize;
+    while i < 8 {
+        en_passant_file[i] = next_zobrist(&mut state);
+        i += 1;
+    }
+    let side_to_move = next_zobrist(&mut state);
+    ZobristKeys { piece_square, side_to_move, castling, en_passant_file }
+}
+
+static ZOBRIST: ZobristKeys = build_zobrist();
+
+#[inline(always)]
 fn zobrist() -> &'static ZobristKeys {
-    static KEYS: OnceLock<ZobristKeys> = OnceLock::new();
-    KEYS.get_or_init(|| {
-        // Deterministic xorshift64* PRNG so builds are reproducible; this is
-        // purely for hash-table indexing, not cryptography.
-        let mut state: u64 = 0x9E3779B97F4A7C15;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        };
-        let mut piece_square = [[0u64; 64]; 12];
-        for p in piece_square.iter_mut() {
-            for v in p.iter_mut() {
-                *v = next();
-            }
-        }
-        let mut castling = [0u64; 16];
-        for v in castling.iter_mut() {
-            *v = next();
-        }
-        let mut en_passant_file = [0u64; 8];
-        for v in en_passant_file.iter_mut() {
-            *v = next();
-        }
-        ZobristKeys {
-            piece_square,
-            side_to_move: next(),
-            castling,
-            en_passant_file,
-        }
-    })
+    &ZOBRIST
+}
+
+/// Castling rights kept after a piece moves to or from each square.
+/// Bit 0 = White kingside, 1 = White queenside, 2 = Black kingside, 3 = Black queenside.
+const fn build_castle_mask() -> [u8; 64] {
+    let mut m = [0x0Fu8; 64];
+    m[4] = 0x0C; // e1: White loses both rights
+    m[60] = 0x03; // e8: Black loses both rights
+    m[7] = 0x0E; // h1: White loses kingside (bit 0)
+    m[0] = 0x0D; // a1: White loses queenside (bit 1)
+    m[63] = 0x0B; // h8: Black loses kingside (bit 2)
+    m[56] = 0x07; // a8: Black loses queenside (bit 3)
+    m
+}
+
+static CASTLE_MASK: [u8; 64] = build_castle_mask();
+
+#[inline(always)]
+fn castling_from_mask(m: u8) -> CastlingRights {
+    CastlingRights {
+        white_kingside: m & 1 != 0,
+        white_queenside: m & 2 != 0,
+        black_kingside: m & 4 != 0,
+        black_queenside: m & 8 != 0,
+    }
 }
 
 fn piece_key_index(p: Piece) -> usize {
@@ -175,9 +211,12 @@ impl Board {
             }
         }
         let mut occ = [0u64; 2];
+        let mut pieces = [[0u64; 6]; 2];
         for (i, slot) in squares.iter().enumerate() {
             if let Some(p) = slot {
-                occ[if p.color == Color::White { 0 } else { 1 }] |= 1u64 << i;
+                let ci = if p.color == Color::White { 0 } else { 1 };
+                occ[ci] |= 1u64 << i;
+                pieces[ci][p.kind.index()] |= 1u64 << i;
             }
         }
         let mut board = Board {
@@ -190,6 +229,7 @@ impl Board {
             hash: 0,
             king_sq,
             occ,
+            pieces,
         };
         board.hash = board.compute_hash();
         Ok(board)
@@ -282,9 +322,27 @@ impl Board {
     }
 
     /// Bitboard of all squares occupied by pieces of `color`.
-    #[inline]
+    #[inline(always)]
     pub fn occupancy(&self, color: Color) -> u64 {
         self.occ[if color == Color::White { 0 } else { 1 }]
+    }
+
+    /// Bitboard of all occupied squares.
+    #[inline(always)]
+    pub fn occupied(&self) -> u64 {
+        self.occ[0] | self.occ[1]
+    }
+
+    /// Piece bitboards of one color, indexed by piece kind.
+    #[inline(always)]
+    pub fn color_pieces(&self, color: Color) -> &[u64; 6] {
+        &self.pieces[if color == Color::White { 0 } else { 1 }]
+    }
+
+    /// Piece bitboards for both colors: [color][piece kind].
+    #[inline(always)]
+    pub fn all_pieces(&self) -> &[[u64; 6]; 2] {
+        &self.pieces
     }
 
     /// Applies a move that the caller guarantees is at least pseudo-legal.
@@ -311,11 +369,10 @@ impl Board {
         let ci = if moving.color == Color::White { 0 } else { 1 };
         let oi = 1 - ci;
 
-        // Clear old en passant / castling hash contributions before mutating state.
+        // Clear the old en passant hash contribution before mutating state.
         if let Some(epsq) = self.en_passant {
             self.hash ^= z.en_passant_file[file_of(epsq) as usize];
         }
-        self.hash ^= z.castling[castling_index(self.castling)];
 
         // Remove captured piece (including en passant).
         if mv.flag == MoveFlag::EnPassantCapture {
@@ -323,10 +380,12 @@ impl Board {
             if let Some(cap) = self.squares[cap_sq as usize].take() {
                 self.hash ^= z.piece_square[piece_key_index(cap)][cap_sq as usize];
                 self.occ[oi] &= !(1u64 << cap_sq);
+                self.pieces[oi][cap.kind.index()] &= !(1u64 << cap_sq);
             }
         } else if let Some(cap) = self.squares[mv.to as usize] {
             self.hash ^= z.piece_square[piece_key_index(cap)][mv.to as usize];
             self.occ[oi] &= !(1u64 << mv.to);
+            self.pieces[oi][cap.kind.index()] &= !(1u64 << mv.to);
         }
 
         // Move the piece (handling promotion).
@@ -334,11 +393,13 @@ impl Board {
         self.squares[mv.from as usize] = None;
         self.occ[ci] &= !(1u64 << mv.from);
         self.occ[ci] |= 1u64 << mv.to;
+        self.pieces[ci][moving.kind.index()] &= !(1u64 << mv.from);
         let placed = if let Some(promo) = mv.promotion() {
             Piece { color: moving.color, kind: promo }
         } else {
             moving
         };
+        self.pieces[ci][placed.kind.index()] |= 1u64 << mv.to;
         self.hash ^= z.piece_square[piece_key_index(placed)][mv.to as usize];
         self.squares[mv.to as usize] = Some(placed);
         if moving.kind == PieceType::King {
@@ -357,6 +418,8 @@ impl Board {
                 self.squares[rook_to as usize] = Some(rook);
                 self.occ[ci] &= !(1u64 << rook_from);
                 self.occ[ci] |= 1u64 << rook_to;
+                self.pieces[ci][PieceType::Rook.index()] &= !((1u64 << rook_from) | (1u64 << rook_to));
+                self.pieces[ci][PieceType::Rook.index()] |= 1u64 << rook_to;
             }
             MoveFlag::CastleQueenSide => {
                 let rank = rank_of(mv.from);
@@ -368,30 +431,22 @@ impl Board {
                 self.squares[rook_to as usize] = Some(rook);
                 self.occ[ci] &= !(1u64 << rook_from);
                 self.occ[ci] |= 1u64 << rook_to;
+                self.pieces[ci][PieceType::Rook.index()] &= !((1u64 << rook_from) | (1u64 << rook_to));
+                self.pieces[ci][PieceType::Rook.index()] |= 1u64 << rook_to;
             }
             _ => {}
         }
 
-        // Update castling rights.
-        let clear_rights_for_square = |rights: &mut CastlingRights, s: Square| {
-            if s == sq(4, 0) {
-                rights.white_kingside = false;
-                rights.white_queenside = false;
-            } else if s == sq(4, 7) {
-                rights.black_kingside = false;
-                rights.black_queenside = false;
-            } else if s == sq(7, 0) {
-                rights.white_kingside = false;
-            } else if s == sq(0, 0) {
-                rights.white_queenside = false;
-            } else if s == sq(7, 7) {
-                rights.black_kingside = false;
-            } else if s == sq(0, 7) {
-                rights.black_queenside = false;
-            }
-        };
-        clear_rights_for_square(&mut self.castling, mv.from);
-        clear_rights_for_square(&mut self.castling, mv.to);
+        // Update castling rights with one table lookup per move square.
+        // The hash only changes when a right is actually lost.
+        let keep = CASTLE_MASK[mv.from as usize] & CASTLE_MASK[mv.to as usize];
+        let cur = castling_index(self.castling) as u8;
+        if cur & keep != cur {
+            self.hash ^= z.castling[cur as usize];
+            let new = cur & keep;
+            self.castling = castling_from_mask(new);
+            self.hash ^= z.castling[new as usize];
+        }
 
         // New en passant target square, if this was a double pawn push.
         self.en_passant = if mv.flag == MoveFlag::DoublePawnPush {
@@ -400,7 +455,6 @@ impl Board {
             None
         };
 
-        self.hash ^= z.castling[castling_index(self.castling)];
         if let Some(epsq) = self.en_passant {
             self.hash ^= z.en_passant_file[file_of(epsq) as usize];
         }
@@ -465,27 +519,46 @@ impl Board {
         };
         self.squares[mv.to as usize] = None;
         self.squares[mv.from as usize] = Some(original);
+        let ci = if original.color == Color::White { 0 } else { 1 };
+        let oi = 1 - ci;
+        // Reverse the piece bitboard changes of make_move.
+        self.pieces[ci][moved_to.kind.index()] &= !(1u64 << mv.to);
+        self.pieces[ci][original.kind.index()] |= 1u64 << mv.from;
         if original.kind == PieceType::King {
-            self.king_sq[if original.color == Color::White { 0 } else { 1 }] = Some(mv.from);
+            self.king_sq[ci] = Some(mv.from);
         }
 
         match mv.flag {
             MoveFlag::EnPassantCapture => {
                 let cap_sq = sq(file_of(mv.to), rank_of(mv.from));
                 self.squares[cap_sq as usize] = undo.captured;
+                if let Some(cap) = undo.captured {
+                    self.pieces[oi][cap.kind.index()] |= 1u64 << cap_sq;
+                }
             }
             MoveFlag::CastleKingSide => {
                 let rank = rank_of(mv.from);
-                let rook = self.squares[sq(5, rank) as usize].take();
-                self.squares[sq(7, rank) as usize] = rook;
+                let rook_to = sq(5, rank);
+                let rook_from = sq(7, rank);
+                let rook = self.squares[rook_to as usize].take();
+                self.squares[rook_from as usize] = rook;
+                self.pieces[ci][PieceType::Rook.index()] &= !((1u64 << rook_to) | (1u64 << rook_from));
+                self.pieces[ci][PieceType::Rook.index()] |= 1u64 << rook_from;
             }
             MoveFlag::CastleQueenSide => {
                 let rank = rank_of(mv.from);
-                let rook = self.squares[sq(3, rank) as usize].take();
-                self.squares[sq(0, rank) as usize] = rook;
+                let rook_to = sq(3, rank);
+                let rook_from = sq(0, rank);
+                let rook = self.squares[rook_to as usize].take();
+                self.squares[rook_from as usize] = rook;
+                self.pieces[ci][PieceType::Rook.index()] &= !((1u64 << rook_to) | (1u64 << rook_from));
+                self.pieces[ci][PieceType::Rook.index()] |= 1u64 << rook_from;
             }
             _ => {
                 self.squares[mv.to as usize] = undo.captured;
+                if let Some(cap) = undo.captured {
+                    self.pieces[oi][cap.kind.index()] |= 1u64 << mv.to;
+                }
             }
         }
 

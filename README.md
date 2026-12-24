@@ -159,10 +159,20 @@ Chess-GW/
   windows, a countermove heuristic and deeper book lines, and added match mode
   for the ChessVox game. 0.5.0 is faster (cached king squares and an
   allocation-free evaluation: depth 13 from the start position in 5.2 s
-  instead of 6.3 s, same nodes and score). 0.6.0 is much faster: no heap
+  instead of 6.3 s, same nodes and score).   0.6.0 is much faster: no heap
   allocation in the search tree, occupancy bitboards, an evaluation cache and
   stronger pruning; depth 15 with MultiPV 3 takes about 1.5-4.6 s on the test
-  positions (it took hours before). It is still below hosted Stockfish
+  positions (it took hours before). 0.6.1 adds piece bitboards, bitboard move
+  generation and a faster evaluation (start position depth 15: 0.30 s, about
+  3x faster than 0.6.0). 0.6.2 speeds up 3-line search further: middlegame
+  depth 17 MultiPV 3: 2.65 s, start position depth 20 MultiPV 3: 5.9 s.
+  0.6.3 fixes a root-search beta-cutoff bug and removes reverse futility
+  pruning; accuracy vs ChessVox depth 16 rose to 85.4 mean (from 81.8) in
+  the round 10 retest, but the score is still 0 / 4. 0.6.4 stops using
+  transposition-table scores at check nodes, which fixes false scores in
+  check lines; it won a small 16-game self-play check 9-7, but the round 11
+  depth 16 retest is still 0 / 4 (accuracy 83.4 vs 91.1). It is
+  still below hosted Stockfish
   (ChessVox): the best result so far is a draw as White, not a checkmate win.
   It is single-threaded with no neural network; see
   `docs/ENGINE_STRENGTHENING.md`, `matches/analysis-round4/REPORT_ROUND4.md`
